@@ -299,9 +299,33 @@
   transition: transform var(--ds-transition-duration) var(--ds-ease-in-out);
 }
 
-.switchTrack[data-effort='medium'] .switchThumb,
-.switchTrack[data-model='deepseek-v4-pro'] .switchThumb {
+.switchTrack[data-effort='medium'] .switchThumb {
   transform: translateX(100%);
+}
+
+/* 三档模式：Flash / Pro / Fable */
+.modeTrack {
+  flex-basis: 174px;
+  min-width: 120px;
+}
+
+.modeTrack .switchThumb {
+  width: calc((100% - 4px) / 3);
+}
+
+.modeTrack .switchOption {
+  flex-basis: 33.333%;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modeTrack[data-mode='pro'] .switchThumb {
+  transform: translateX(100%);
+}
+
+.modeTrack[data-mode='fable'] .switchThumb {
+  transform: translateX(200%);
 }
 
 /* pro 锁定推理强度时只弱化高亮，仍能看到当前选项 */
@@ -349,6 +373,10 @@
 
   .switchTrack {
     flex-basis: 104px;
+  }
+
+  .modeTrack {
+    flex-basis: 132px;
   }
 }
 

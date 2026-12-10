@@ -112,15 +112,19 @@ const model = initialModel()
 /** 未保存过时使用默认人格 */
 const initialPersona = (): Persona => (read(KEYS.persona) === 'fable' ? 'fable' : 'default')
 
+/** fable 人格固定搭配 flash */
+const persona = initialPersona()
+const currentModel = persona === 'fable' ? 'deepseek-flash' : model
+
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
   locale: initialLocale(),
   location: initialLocation(),
   themePreference: initialThemePreference(),
   ttsVoice: initialTtsVoice(),
-  model,
-  persona: initialPersona(),
-  effort: initialEffort(model),
+  model: currentModel,
+  persona,
+  effort: initialEffort(currentModel),
   thinking: read(KEYS.thinking) === 'true',
   search: read(KEYS.search) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
@@ -163,9 +167,15 @@ export const setModel = (model: ChatModel) => {
   }
 }
 
+/** fable 人格固定跑 flash，切回默认人格时保持当前模型 */
 export const setPersona = (persona: Persona) => {
   write(KEYS.persona, persona)
-  useSettings.setState({ persona })
+  if (persona === 'fable') {
+    write(KEYS.model, 'deepseek-flash')
+    useSettings.setState({ persona, model: 'deepseek-flash' })
+  } else {
+    useSettings.setState({ persona })
+  }
 }
 
 /** pro 固定低推理强度，不允许改动 */
