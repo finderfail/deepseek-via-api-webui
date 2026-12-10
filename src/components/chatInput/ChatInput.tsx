@@ -86,16 +86,23 @@ const ModelSlider = ({ disabled }: { disabled: boolean }) => {
 const EffortSlider = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
   const effort = useSettings((state) => state.effort)
+  const locked = useSettings((state) => state.model === 'deepseek-v4-pro')
   const label = t('effort')
   return (
     <div className={styles.control}>
-      <Tooltip content={t('effortTooltip')}>
+      <Tooltip content={locked ? t('effortLockedTooltip') : t('effortTooltip')}>
         <span className={styles.switchLabel}>
           <IconThinkOutline14 />
           <span className={styles.switchText}>{label}</span>
         </span>
       </Tooltip>
-      <div role="radiogroup" aria-label={label} className={styles.switchTrack} data-effort={effort}>
+      <div
+        role="radiogroup"
+        aria-label={label}
+        className={styles.switchTrack}
+        data-effort={effort}
+        data-disabled={locked}
+      >
         <span className={styles.switchThumb} aria-hidden />
         {EFFORT_OPTIONS.map((option) => (
           <button
@@ -107,7 +114,7 @@ const EffortSlider = ({ disabled }: { disabled: boolean }) => {
               styles.switchOption,
               effort === option.value && styles.switchOptionSelected
             )}
-            disabled={disabled}
+            disabled={disabled || locked}
             onClick={() => setEffort(option.value)}
           >
             {t(option.label)}

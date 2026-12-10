@@ -143,6 +143,7 @@ export const en = {
   thinkingSwitch: 'DeepThink',
   effort: 'Effort',
   effortTooltip: 'How much reasoning the model spends before answering',
+  effortLockedTooltip: 'Pro always uses Low effort',
   effortLow: 'Low',
   effortMedium: 'Medium',
   model: 'Model',

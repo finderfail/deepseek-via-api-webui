@@ -136,6 +136,7 @@ export const zh = {
   thinkingSwitch: '深度思考',
   effort: '推理强度',
   effortTooltip: '模型在回答前投入的推理量',
+  effortLockedTooltip: 'Pro 固定使用低推理强度',
   effortLow: '低',
   effortMedium: '中',
   model: '模型',

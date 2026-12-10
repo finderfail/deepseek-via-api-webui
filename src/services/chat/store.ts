@@ -976,7 +976,10 @@ const waitForRetry = (attempt: number, signal: AbortSignal) =>
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const controller = new AbortController()
-  if (!getSession(sessionId)?.title) {
+  /** pro 不支持服务端工具与自动生成标题 */
+  const model = initial.model ?? useSettings.getState().model
+  const supportsServerTools = model !== 'deepseek-v4-pro'
+  if (supportsServerTools && !getSession(sessionId)?.title) {
     titleRequests.add(controller)
   }
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
@@ -1014,13 +1017,13 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
-            model: initial.model ?? useSettings.getState().model,
+            model,
             system: SYSTEM_PROMPT,
             messages,
             thinking: THINKING,
             output_config: { effort: useSettings.getState().effort },
             safety_check: SAFETY_CHECK,
-            tools: serverTools(),
+            tools: supportsServerTools ? serverTools() : [],
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           },
           controller.signal

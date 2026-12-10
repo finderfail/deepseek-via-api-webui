@@ -154,7 +154,11 @@ export const setModel = (model: ChatModel) => {
   }
 }
 
+/** pro 固定低推理强度，不允许改动 */
 export const setEffort = (effort: Effort) => {
+  if (useSettings.getState().model === 'deepseek-v4-pro') {
+    return
+  }
   write(KEYS.effort, effort)
   useSettings.setState({ effort })
 }
