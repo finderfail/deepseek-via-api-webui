@@ -20,7 +20,6 @@ declare const styles: {
   readonly switchThumb: string
   readonly switchOption: string
   readonly switchOptionSelected: string
-  readonly modeTrack: string
   readonly right: string
   readonly sendButton: string
   readonly disabled: string

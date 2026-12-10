@@ -6,13 +6,8 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
-import {
-  useSettings,
-  setEffort,
-  setModel,
-  setPersona,
-  type Effort,
-} from '../../services/settings.js'
+import { useSettings, setEffort, setModel, type Effort } from '../../services/settings.js'
+import type { ChatModel } from '../../services/api/types.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -44,12 +39,9 @@ export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: str
   return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
 })
 
-type ChatMode = 'flash' | 'pro' | 'fable'
-
-const MODE_OPTIONS: { value: ChatMode; label: TranslationKey }[] = [
-  { value: 'flash', label: 'modelFlash' },
-  { value: 'pro', label: 'modelPro' },
-  { value: 'fable', label: 'modelFable' },
+const MODEL_OPTIONS: { value: ChatModel; label: TranslationKey }[] = [
+  { value: 'deepseek-flash', label: 'modelFlash' },
+  { value: 'deepseek-v4-pro', label: 'modelPro' },
 ]
 
 const EFFORT_OPTIONS: { value: Effort; label: TranslationKey }[] = [
@@ -57,51 +49,31 @@ const EFFORT_OPTIONS: { value: Effort; label: TranslationKey }[] = [
   { value: 'medium', label: 'effortMedium' },
 ]
 
-const ModeSlider = ({ disabled }: { disabled: boolean }) => {
+const ModelSlider = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
   const model = useSettings((state) => state.model)
-  const persona = useSettings((state) => state.persona)
-  const mode: ChatMode =
-    persona === 'fable' ? 'fable' : model === 'deepseek-v4-pro' ? 'pro' : 'flash'
-  const label = t('mode')
-  /** fable 人格固定跑 flash；pro 会同时把推理强度降到低 */
-  const select = (value: ChatMode) => {
-    if (value === 'pro') {
-      setPersona('default')
-      setModel('deepseek-v4-pro')
-    } else if (value === 'fable') {
-      setPersona('fable')
-    } else {
-      setPersona('default')
-      setModel('deepseek-flash')
-    }
-  }
+  const label = t('model')
   return (
     <div className={styles.control}>
-      <Tooltip content={t('modeTooltip')}>
+      <Tooltip content={t('modelTooltip')}>
         <span className={styles.switchLabel}>
           <span className={styles.switchText}>{label}</span>
         </span>
       </Tooltip>
-      <div
-        role="radiogroup"
-        aria-label={label}
-        className={clsx(styles.switchTrack, styles.modeTrack)}
-        data-mode={mode}
-      >
+      <div role="radiogroup" aria-label={label} className={styles.switchTrack} data-model={model}>
         <span className={styles.switchThumb} aria-hidden />
-        {MODE_OPTIONS.map((option) => (
+        {MODEL_OPTIONS.map((option) => (
           <button
             key={option.value}
             type="button"
             role="radio"
-            aria-checked={mode === option.value}
+            aria-checked={model === option.value}
             className={clsx(
               styles.switchOption,
-              mode === option.value && styles.switchOptionSelected
+              model === option.value && styles.switchOptionSelected
             )}
             disabled={disabled}
-            onClick={() => select(option.value)}
+            onClick={() => setModel(option.value)}
           >
             {t(option.label)}
           </button>
@@ -294,7 +266,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       </div>
       <div className={styles.functionRow}>
         <div className={styles.controls}>
-          <ModeSlider disabled={importingHistory} />
+          <ModelSlider disabled={importingHistory} />
           <EffortSlider disabled={importingHistory} />
         </div>
         <div className={styles.right}>
