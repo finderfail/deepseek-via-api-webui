@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import { ApiError, streamMessage } from '../api/client.js'
-import type { ChatModel, CreateMessageRequest } from '../api/types.js'
+import type { CreateMessageRequest } from '../api/types.js'
 import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
 import {
   cancelUpload,
@@ -38,8 +38,6 @@ import {
   type UserMessage,
 } from './types.js'
 
-/** deepseek-flash 同时支持深度思考与图片输入 */
-const MODEL: ChatModel = 'deepseek-flash'
 const THINKING = { type: 'enabled' } as const
 /** 所有生成请求统一携带的助手身份说明 */
 const SYSTEM_PROMPT =
@@ -261,7 +259,7 @@ const createReply = (): AssistantMessage => {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    model: MODEL,
+    model: useSettings.getState().model,
     thinking: true,
     search: true,
     prefix: true,
@@ -710,7 +708,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
   }
   const reply: AssistantMessage = {
     ...previous,
-    model: previous.model ?? MODEL,
+    model: previous.model ?? useSettings.getState().model,
     thinking: true,
     search: true,
     status: 'pending',
@@ -1016,7 +1014,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
-            model: initial.model ?? MODEL,
+            model: initial.model ?? useSettings.getState().model,
             system: SYSTEM_PROMPT,
             messages,
             thinking: THINKING,

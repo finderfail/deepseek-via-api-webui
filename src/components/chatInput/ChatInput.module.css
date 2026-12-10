@@ -243,15 +243,22 @@
   padding: 12px;
 }
 
-.effort {
+.controls {
   display: flex;
   flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.control {
+  display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.effortLabel {
+.switchLabel {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -263,25 +270,25 @@
   white-space: nowrap;
 }
 
-.effortText {
+.switchText {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 96px;
 }
 
-.effortTrack {
+.switchTrack {
   position: relative;
   display: flex;
-  flex-shrink: 0;
+  flex: 0 1 132px;
+  min-width: 78px;
   box-sizing: border-box;
-  width: 132px;
   padding: 2px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 18px;
   background-color: transparent;
 }
 
-.effortThumb {
+.switchThumb {
   position: absolute;
   top: 2px;
   bottom: 2px;
@@ -292,11 +299,12 @@
   transition: transform var(--ds-transition-duration) var(--ds-ease-in-out);
 }
 
-.effortTrack[data-effort='medium'] .effortThumb {
+.switchTrack[data-effort='medium'] .switchThumb,
+.switchTrack[data-model='deepseek-v4-pro'] .switchThumb {
   transform: translateX(100%);
 }
 
-.effortOption {
+.switchOption {
   position: relative;
   z-index: 1;
   flex: 1 1 50%;
@@ -315,7 +323,7 @@
   user-select: none;
   transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
 
-  &:hover:not(:disabled):not(.effortOptionSelected) {
+  &:hover:not(:disabled):not(.switchOptionSelected) {
     color: var(--dsw-alias-brand-text);
   }
 
@@ -325,17 +333,17 @@
   }
 }
 
-.effortOptionSelected {
+.switchOptionSelected {
   color: var(--dsw-alias-brand-text);
 }
 
 @media not all and (min-width: 440px) {
-  .effortText {
+  .switchText {
     display: none;
   }
 
-  .effortTrack {
-    width: 112px;
+  .switchTrack {
+    flex-basis: 104px;
   }
 }
 

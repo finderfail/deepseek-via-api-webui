@@ -6,7 +6,8 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
-import { useSettings, setEffort, type Effort } from '../../services/settings.js'
+import { useSettings, setEffort, setModel, type Effort } from '../../services/settings.js'
+import type { ChatModel } from '../../services/api/types.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -38,25 +39,64 @@ export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: str
   return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
 })
 
+const MODEL_OPTIONS: { value: ChatModel; label: TranslationKey }[] = [
+  { value: 'deepseek-flash', label: 'modelFlash' },
+  { value: 'deepseek-v4-pro', label: 'modelPro' },
+]
+
 const EFFORT_OPTIONS: { value: Effort; label: TranslationKey }[] = [
   { value: 'low', label: 'effortLow' },
   { value: 'medium', label: 'effortMedium' },
 ]
+
+const ModelSlider = ({ disabled }: { disabled: boolean }) => {
+  const t = useTranslate()
+  const model = useSettings((state) => state.model)
+  const label = t('model')
+  return (
+    <div className={styles.control}>
+      <Tooltip content={t('modelTooltip')}>
+        <span className={styles.switchLabel}>
+          <span className={styles.switchText}>{label}</span>
+        </span>
+      </Tooltip>
+      <div role="radiogroup" aria-label={label} className={styles.switchTrack} data-model={model}>
+        <span className={styles.switchThumb} aria-hidden />
+        {MODEL_OPTIONS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={model === option.value}
+            className={clsx(
+              styles.switchOption,
+              model === option.value && styles.switchOptionSelected
+            )}
+            disabled={disabled}
+            onClick={() => setModel(option.value)}
+          >
+            {t(option.label)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 const EffortSlider = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
   const effort = useSettings((state) => state.effort)
   const label = t('effort')
   return (
-    <div className={styles.effort}>
+    <div className={styles.control}>
       <Tooltip content={t('effortTooltip')}>
-        <span className={styles.effortLabel}>
+        <span className={styles.switchLabel}>
           <IconThinkOutline14 />
-          <span className={styles.effortText}>{label}</span>
+          <span className={styles.switchText}>{label}</span>
         </span>
       </Tooltip>
-      <div role="radiogroup" aria-label={label} className={styles.effortTrack} data-effort={effort}>
-        <span className={styles.effortThumb} aria-hidden />
+      <div role="radiogroup" aria-label={label} className={styles.switchTrack} data-effort={effort}>
+        <span className={styles.switchThumb} aria-hidden />
         {EFFORT_OPTIONS.map((option) => (
           <button
             key={option.value}
@@ -64,8 +104,8 @@ const EffortSlider = ({ disabled }: { disabled: boolean }) => {
             role="radio"
             aria-checked={effort === option.value}
             className={clsx(
-              styles.effortOption,
-              effort === option.value && styles.effortOptionSelected
+              styles.switchOption,
+              effort === option.value && styles.switchOptionSelected
             )}
             disabled={disabled}
             onClick={() => setEffort(option.value)}
@@ -218,7 +258,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       </div>
       <div className={styles.functionRow}>
-        <EffortSlider disabled={importingHistory} />
+        <div className={styles.controls}>
+          <ModelSlider disabled={importingHistory} />
+          <EffortSlider disabled={importingHistory} />
+        </div>
         <div className={styles.right}>
           <VoiceButton
             status={voice.status}

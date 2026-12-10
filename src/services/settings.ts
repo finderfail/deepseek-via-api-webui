@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { ChatModel } from './api/types.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
@@ -9,13 +10,14 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 
 export type Effort = 'low' | 'medium'
 
-/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、深度思考与智能搜索开关、侧边栏收起状态 */
+/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、模型、推理强度、深度思考与智能搜索开关、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
   locale: Locale
   themePreference: ThemePreference
   location: UserLocation | null
   ttsVoice: TtsVoice
+  model: ChatModel
   effort: Effort
   thinking: boolean
   search: boolean
@@ -28,6 +30,7 @@ const KEYS = {
   location: 'chat-demo:location',
   themePreference: 'chat-demo:theme-preference',
   ttsVoice: 'chat-demo:tts-voice',
+  model: 'chat-demo:model',
   effort: 'chat-demo:effort',
   thinking: 'chat-demo:thinking',
   search: 'chat-demo:search',
@@ -91,7 +94,15 @@ const initialThemePreference = (): ThemePreference => {
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
 
-const initialEffort = (): Effort => (read(KEYS.effort) === 'medium' ? 'medium' : 'low')
+/** 未保存过时使用默认模型 deepseek-flash */
+const initialModel = (): ChatModel =>
+  read(KEYS.model) === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash'
+
+/** pro 只配低推理强度 */
+const initialEffort = (model: ChatModel): Effort =>
+  model === 'deepseek-v4-pro' ? 'low' : read(KEYS.effort) === 'medium' ? 'medium' : 'low'
+
+const model = initialModel()
 
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
@@ -99,7 +110,8 @@ export const useSettings = create<Settings>(() => ({
   location: initialLocation(),
   themePreference: initialThemePreference(),
   ttsVoice: initialTtsVoice(),
-  effort: initialEffort(),
+  model,
+  effort: initialEffort(model),
   thinking: read(KEYS.thinking) === 'true',
   search: read(KEYS.search) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
@@ -129,6 +141,17 @@ export const setTtsVoice = (ttsVoice: TtsVoice) => {
 export const setApiKey = (apiKey: string | null) => {
   write(KEYS.apiKey, apiKey)
   useSettings.setState({ apiKey })
+}
+
+/** 切到 pro 时同时把推理强度降到低 */
+export const setModel = (model: ChatModel) => {
+  write(KEYS.model, model)
+  if (model === 'deepseek-v4-pro') {
+    write(KEYS.effort, 'low')
+    useSettings.setState({ model, effort: 'low' })
+  } else {
+    useSettings.setState({ model })
+  }
 }
 
 export const setEffort = (effort: Effort) => {
