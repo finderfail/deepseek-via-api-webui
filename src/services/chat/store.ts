@@ -976,9 +976,10 @@ const waitForRetry = (attempt: number, signal: AbortSignal) =>
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const controller = new AbortController()
-  /** pro 不支持服务端工具与自动生成标题 */
+  /** pro 不支持服务端工具、latest_reminder 与自动生成标题 */
   const model = initial.model ?? useSettings.getState().model
   const supportsServerTools = model !== 'deepseek-v4-pro'
+  const supportsLatestReminder = model !== 'deepseek-v4-pro'
   if (supportsServerTools && !getSession(sessionId)?.title) {
     titleRequests.add(controller)
   }
@@ -1012,7 +1013,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           prepared.question,
           prepared.prefix,
           true,
-          latestReminder
+          latestReminder,
+          supportsLatestReminder
         )
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
