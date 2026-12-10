@@ -10,7 +10,10 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 
 export type Effort = 'low' | 'medium'
 
-/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、模型、推理强度、深度思考与智能搜索开关、侧边栏收起状态 */
+/** 助手人格：默认 Hermes 提示词，或角色扮演 Claude Fable 5.2 */
+export type Persona = 'default' | 'fable'
+
+/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、模型、人格、推理强度、深度思考与智能搜索开关、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
   locale: Locale
@@ -18,6 +21,7 @@ type Settings = {
   location: UserLocation | null
   ttsVoice: TtsVoice
   model: ChatModel
+  persona: Persona
   effort: Effort
   thinking: boolean
   search: boolean
@@ -31,6 +35,7 @@ const KEYS = {
   themePreference: 'chat-demo:theme-preference',
   ttsVoice: 'chat-demo:tts-voice',
   model: 'chat-demo:model',
+  persona: 'chat-demo:persona',
   effort: 'chat-demo:effort',
   thinking: 'chat-demo:thinking',
   search: 'chat-demo:search',
@@ -104,6 +109,9 @@ const initialEffort = (model: ChatModel): Effort =>
 
 const model = initialModel()
 
+/** 未保存过时使用默认人格 */
+const initialPersona = (): Persona => (read(KEYS.persona) === 'fable' ? 'fable' : 'default')
+
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
   locale: initialLocale(),
@@ -111,6 +119,7 @@ export const useSettings = create<Settings>(() => ({
   themePreference: initialThemePreference(),
   ttsVoice: initialTtsVoice(),
   model,
+  persona: initialPersona(),
   effort: initialEffort(model),
   thinking: read(KEYS.thinking) === 'true',
   search: read(KEYS.search) === 'true',
@@ -152,6 +161,11 @@ export const setModel = (model: ChatModel) => {
   } else {
     useSettings.setState({ model })
   }
+}
+
+export const setPersona = (persona: Persona) => {
+  write(KEYS.persona, persona)
+  useSettings.setState({ persona })
 }
 
 /** pro 固定低推理强度，不允许改动 */

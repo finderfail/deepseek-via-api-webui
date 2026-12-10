@@ -23,6 +23,7 @@ import {
   setApiKey,
   setLocale,
   setLocation,
+  setPersona,
   setThemePreference,
   setTtsVoice,
   useSettings,
@@ -100,6 +101,7 @@ const SettingsContent = () => {
               <ThemeSetting />
               <LocaleSetting />
               <TtsVoiceSetting />
+              <PersonaSetting />
               <LocationSetting />
             </>
           ) : (
@@ -310,6 +312,29 @@ const TtsVoiceSetting = () => {
             { value: 'tide', label: t('settingsTtsVoiceTide') },
           ]}
           onChange={setTtsVoice}
+        />
+      }
+    />
+  )
+}
+
+/** 助手人格：默认 Hermes 风格，或角色扮演 Claude Fable 5.2 */
+const PersonaSetting = () => {
+  const t = useTranslate()
+  const persona = useSettings((state) => state.persona)
+  return (
+    <SettingCell
+      label={t('settingsPersona')}
+      status={null}
+      action={
+        <Select
+          ariaLabel={t('settingsPersona')}
+          value={persona}
+          options={[
+            { value: 'default', label: t('settingsPersonaDefault') },
+            { value: 'fable', label: t('settingsPersonaFable') },
+          ]}
+          onChange={setPersona}
         />
       }
     />
