@@ -63,6 +63,8 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
   const model = useSettings((state) => state.model)
   const effort = useSettings((state) => state.effort)
+  const hasDeepSeekKey = useSettings((state) => Boolean(state.apiKey))
+  const hasOpenAIKey = useSettings((state) => Boolean(state.openaiApiKey))
   const locked = isEffortLocked(model)
   const [open, setOpen] = useState(false)
   const { anchorRef, floatingRef, position } = useAnchoredPosition<
@@ -104,21 +106,31 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
               aria-label={t('model')}
             >
               <div className={styles.modelMenuTitle}>{t('model')}</div>
-              {MODEL_OPTIONS.map((option) => (
-                <div
-                  key={option.value}
-                  role="option"
-                  aria-selected={model === option.value}
-                  className={styles.modelMenuItem}
-                  onClick={() => {
-                    setModel(option.value)
-                    setOpen(false)
-                  }}
-                >
-                  <span>{t(option.label)}</span>
-                  {model === option.value ? <IconCheckOutline16 /> : null}
-                </div>
-              ))}
+              {MODEL_OPTIONS.map((option) => {
+                const available = option.value === 'gpt-6-luna' ? hasOpenAIKey : hasDeepSeekKey
+                return (
+                  <div
+                    key={option.value}
+                    role="option"
+                    aria-selected={model === option.value}
+                    aria-disabled={!available}
+                    className={clsx(
+                      styles.modelMenuItem,
+                      !available && styles.modelMenuItemDisabled
+                    )}
+                    onClick={() => {
+                      if (!available) {
+                        return
+                      }
+                      setModel(option.value)
+                      setOpen(false)
+                    }}
+                  >
+                    <span>{t(option.label)}</span>
+                    {model === option.value ? <IconCheckOutline16 /> : null}
+                  </div>
+                )
+              })}
               <div className={styles.modelMenuDivider} />
               <div className={styles.modelMenuTitle}>{t('effort')}</div>
               {locked ? (

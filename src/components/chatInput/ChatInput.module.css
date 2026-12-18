@@ -372,6 +372,15 @@
   }
 }
 
+.modelMenuItemDisabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+
+  &:hover {
+    background: transparent;
+  }
+}
+
 .right {
   display: flex;
   flex-shrink: 0;

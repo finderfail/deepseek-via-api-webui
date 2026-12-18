@@ -24,6 +24,7 @@ declare const styles: {
   readonly modelMenuHint: string
   readonly modelMenuDivider: string
   readonly modelMenuItem: string
+  readonly modelMenuItemDisabled: string
   readonly right: string
   readonly sendButton: string
   readonly disabled: string
