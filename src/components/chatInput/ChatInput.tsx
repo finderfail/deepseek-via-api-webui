@@ -243,6 +243,12 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   // 移动端录音时用频谱替代输入框内容
   const recording = voice.status === 'recording'
 
+  useEffect(() => {
+    if (gpt) {
+      cancelVoice()
+    }
+  }, [cancelVoice, gpt])
+
   // 排队、上传中或上传失败的附件都留在输入框，全部上传成功后才能发送
   const canSend = !importingHistory && !streaming && voice.status === 'idle' && draftReady
 
@@ -320,7 +326,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         <div className={styles.right}>
           <VoiceButton
             status={voice.status}
-            disabled={!voice.available}
+            disabled={!voice.available || gpt}
+            disabledReason={gpt ? t('voiceInputUnavailableModel') : undefined}
             seconds={voice.seconds}
             onClick={() => {
               if (

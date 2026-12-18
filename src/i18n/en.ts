@@ -184,6 +184,7 @@ export const en = {
   voiceInputEmpty: 'No speech detected',
   voiceInputLimitReached: 'Maximum recording length reached',
   voiceInputRequiresHttps: 'Voice input requires HTTPS',
+  voiceInputUnavailableModel: 'Voice input is unavailable for this model',
   apiKeyInvalidRetry: 'Invalid API Key. Please change it and try again.',
   insufficientBalance: 'Insufficient balance',
   rateLimited: 'Too many requests. Please try again later.',
