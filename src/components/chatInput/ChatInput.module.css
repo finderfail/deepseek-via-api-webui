@@ -251,71 +251,16 @@
   min-width: 0;
 }
 
-.control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.switchLabel {
+.modelButton {
   display: inline-flex;
-  flex-shrink: 0;
   align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-caption);
-  white-space: nowrap;
-}
-
-.switchText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 96px;
-}
-
-.switchTrack {
-  position: relative;
-  display: flex;
-  flex: 0 1 132px;
-  min-width: 78px;
+  gap: 6px;
+  flex-shrink: 0;
   box-sizing: border-box;
-  padding: 2px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 18px;
-  background-color: transparent;
-}
-
-.switchThumb {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc(50% - 2px);
-  border-radius: 16px;
-  background-color: var(--dsw-alias-button-ghost-active-fill);
-  transition: transform var(--ds-transition-duration) var(--ds-ease-in-out);
-}
-
-.switchTrack[data-effort='medium'] .switchThumb,
-.switchTrack[data-model='deepseek-v4-pro'] .switchThumb {
-  transform: translateX(100%);
-}
-
-/* pro 锁定推理强度时只弱化高亮，仍能看到当前选项 */
-.switchTrack[data-disabled='true'] .switchThumb {
-  opacity: 0.4;
-}
-
-.switchOption {
-  position: relative;
-  z-index: 1;
-  flex: 1 1 50%;
-  height: 28px;
+  height: 32px;
+  max-width: 100%;
   padding: 0 10px;
-  border: none;
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 16px;
   background-color: transparent;
   color: var(--dsw-alias-label-primary);
@@ -325,11 +270,18 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  user-select: none;
-  transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
 
-  &:hover:not(:disabled):not(.switchOptionSelected) {
-    color: var(--dsw-alias-brand-text);
+  &:hover:not(:disabled),
+  &.modelButtonOpen {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
   }
 
   &:disabled {
@@ -338,17 +290,85 @@
   }
 }
 
-.switchOptionSelected {
-  color: var(--dsw-alias-brand-text);
+.modelButtonName {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-@media not all and (min-width: 440px) {
-  .switchText {
-    display: none;
-  }
+.modelButtonEffort {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background-color: var(--dsw-specific-selector);
+  color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+  line-height: 18px;
+}
 
-  .switchTrack {
-    flex-basis: 104px;
+.modelButtonArrow {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.modelMenu {
+  position: fixed;
+  z-index: 1050;
+  box-sizing: border-box;
+  min-width: 168px;
+  max-width: 240px;
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-inverted);
+  background: var(--dsw-specific-menu);
+  box-shadow:
+    0 0 1px 0 rgba(0, 0, 0, 0.2),
+    0 0 4px 0 rgba(0, 0, 0, 0.02),
+    0 12px 32px 0 rgba(0, 0, 0, 0.08);
+}
+
+.modelMenuTitle {
+  padding: 6px 10px 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.modelMenuHint {
+  padding: 2px 10px 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.modelMenuDivider {
+  height: 1px;
+  margin: 4px 6px;
+  background-color: var(--dsw-alias-border-l2);
+}
+
+.modelMenuItem {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
   }
 }
 

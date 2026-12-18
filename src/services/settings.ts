@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ChatModel } from './api/types.js'
+import type { ChatModel, ReasoningEffort } from './api/types.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
@@ -8,7 +8,7 @@ export type Locale = 'zh-CN' | 'en-US'
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
-export type Effort = 'low' | 'medium'
+export type Effort = ReasoningEffort
 
 /** 助手人格：默认 Hermes 提示词，或角色扮演 Claude Fable 5.2 */
 export type Persona = 'default' | 'fable'
@@ -16,6 +16,7 @@ export type Persona = 'default' | 'fable'
 /** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、模型、人格、推理强度、深度思考与智能搜索开关、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
+  openaiApiKey: string | null
   locale: Locale
   themePreference: ThemePreference
   location: UserLocation | null
@@ -30,6 +31,7 @@ type Settings = {
 
 const KEYS = {
   apiKey: 'chat-demo:api-key',
+  openaiApiKey: 'chat-demo:openai-api-key',
   locale: 'chat-demo:locale',
   location: 'chat-demo:location',
   themePreference: 'chat-demo:theme-preference',
@@ -99,13 +101,36 @@ const initialThemePreference = (): ThemePreference => {
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
 
-/** 未保存过时使用默认模型 deepseek-flash */
-const initialModel = (): ChatModel =>
-  read(KEYS.model) === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash'
+const isChatModel = (value: string | null): value is ChatModel =>
+  value === 'deepseek-flash' || value === 'deepseek-v4-pro' || value === 'gpt-6-luna'
 
-/** pro 只配低推理强度 */
-const initialEffort = (model: ChatModel): Effort =>
-  model === 'deepseek-v4-pro' ? 'low' : read(KEYS.effort) === 'medium' ? 'medium' : 'low'
+const isEffort = (value: string | null): value is Effort =>
+  value === 'none' ||
+  value === 'minimal' ||
+  value === 'low' ||
+  value === 'medium' ||
+  value === 'high' ||
+  value === 'xhigh' ||
+  value === 'ultra' ||
+  value === 'max'
+
+/** 未保存过时使用默认模型 deepseek-flash */
+const initialModel = (): ChatModel => {
+  const saved = read(KEYS.model)
+  return isChatModel(saved) ? saved : 'deepseek-flash'
+}
+
+/** pro 与 gpt-6-luna 只配低推理强度 */
+export const isEffortLocked = (model: ChatModel): boolean =>
+  model === 'deepseek-v4-pro' || model === 'gpt-6-luna'
+
+const initialEffort = (model: ChatModel): Effort => {
+  if (isEffortLocked(model)) {
+    return 'low'
+  }
+  const saved = read(KEYS.effort)
+  return isEffort(saved) ? saved : 'low'
+}
 
 const model = initialModel()
 
@@ -114,6 +139,7 @@ const initialPersona = (): Persona => (read(KEYS.persona) === 'fable' ? 'fable' 
 
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
+  openaiApiKey: read(KEYS.openaiApiKey),
   locale: initialLocale(),
   location: initialLocation(),
   themePreference: initialThemePreference(),
@@ -152,10 +178,15 @@ export const setApiKey = (apiKey: string | null) => {
   useSettings.setState({ apiKey })
 }
 
-/** 切到 pro 时同时把推理强度降到低 */
+export const setOpenaiApiKey = (openaiApiKey: string | null) => {
+  write(KEYS.openaiApiKey, openaiApiKey)
+  useSettings.setState({ openaiApiKey })
+}
+
+/** 切到 pro 或 gpt-6-luna 时同时把推理强度降到低 */
 export const setModel = (model: ChatModel) => {
   write(KEYS.model, model)
-  if (model === 'deepseek-v4-pro') {
+  if (isEffortLocked(model)) {
     write(KEYS.effort, 'low')
     useSettings.setState({ model, effort: 'low' })
   } else {
@@ -168,9 +199,9 @@ export const setPersona = (persona: Persona) => {
   useSettings.setState({ persona })
 }
 
-/** pro 固定低推理强度，不允许改动 */
+/** pro 与 gpt-6-luna 固定低推理强度，不允许改动 */
 export const setEffort = (effort: Effort) => {
-  if (useSettings.getState().model === 'deepseek-v4-pro') {
+  if (isEffortLocked(useSettings.getState().model)) {
     return
   }
   write(KEYS.effort, effort)

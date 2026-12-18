@@ -15,6 +15,8 @@ import {
   exportHistory,
   importHistory,
 } from '../../services/chat/backup.js'
+import { verifyApiKey } from '../../services/api/client.js'
+import { verifyOpenAIKey } from '../../services/api/openai.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { useChatStore } from '../../services/chat/store.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
@@ -23,6 +25,7 @@ import {
   setApiKey,
   setLocale,
   setLocation,
+  setOpenaiApiKey,
   setPersona,
   setThemePreference,
   setTtsVoice,
@@ -62,7 +65,10 @@ const SettingsContent = () => {
   // 打开时按调用方指定的分组选中，之后在弹窗内切换
   const [section, setSection] = useState(() => useSettingsDialog.getState().section)
   // 切换分组不丢失正在输入的 API Key 与导入状态
-  const apiKeyEditor = useApiKeyEditor()
+  const apiKey = useSettings((state) => state.apiKey)
+  const openaiApiKey = useSettings((state) => state.openaiApiKey)
+  const apiKeyEditor = useApiKeyEditor(apiKey, verifyApiKey, setApiKey)
+  const openaiApiKeyEditor = useApiKeyEditor(openaiApiKey, verifyOpenAIKey, setOpenaiApiKey)
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
   const replacingHistory = useChatStore((state) => state.importingHistory)
@@ -106,7 +112,16 @@ const SettingsContent = () => {
             </>
           ) : (
             <>
-              <ApiKeyField editor={apiKeyEditor} />
+              <ApiKeyField
+                editor={apiKeyEditor}
+                label={t('apiKeyDeepSeekLabel')}
+                placeholder={t('apiKeyPlaceholder')}
+              />
+              <ApiKeyField
+                editor={openaiApiKeyEditor}
+                label={t('openaiApiKeyLabel')}
+                placeholder={t('openaiApiKeyPlaceholder')}
+              />
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
               <ExportHistory disabled={historyBusy} />
               <SettingCell
@@ -124,7 +139,12 @@ const SettingsContent = () => {
                   </Button>
                 }
               />
-              {isMobile ? <ApiKeyConfirm editor={apiKeyEditor} /> : null}
+              {isMobile ? (
+                <>
+                  <ApiKeyConfirm editor={apiKeyEditor} />
+                  <ApiKeyConfirm editor={openaiApiKeyEditor} />
+                </>
+              ) : null}
             </>
           )}
         </div>
@@ -186,6 +206,7 @@ const useHistoryDelete = () => {
     try {
       await clearHistory()
       setApiKey(null)
+      setOpenaiApiKey(null)
       setOpened(false)
       showToast({ key: 'historyDeleted' })
     } catch {

@@ -1,11 +1,16 @@
 import { useState } from 'react'
-import { ApiError, verifyApiKey } from '../../services/api/client.js'
+import { ApiError } from '../../services/api/client.js'
 import { classifyApiError } from '../../services/api/errors.js'
-import { setApiKey } from '../../services/settings.js'
 import { useTranslate } from '../../i18n/index.js'
 
-/** 输入 API Key 后先用 GET /models 校验，通过才保存 */
-export const useApiKeyForm = (onSaved?: () => void) => {
+export type ApiKeyVerifier = (apiKey: string, signal?: AbortSignal) => Promise<void>
+
+/** 输入 API Key 后先校验，通过才保存 */
+export const useApiKeyForm = (
+  verify: ApiKeyVerifier,
+  save: (apiKey: string) => void,
+  onSaved?: () => void
+) => {
   const t = useTranslate()
   const [value, setValue] = useState('')
   const [verifying, setVerifying] = useState(false)
@@ -35,8 +40,8 @@ export const useApiKeyForm = (onSaved?: () => void) => {
     setVerifying(true)
     setFailure(null)
     try {
-      await verifyApiKey(apiKey)
-      setApiKey(apiKey)
+      await verify(apiKey)
+      save(apiKey)
       setValue('')
       onSaved?.()
     } catch (e) {

@@ -14,12 +14,16 @@ declare const styles: {
   readonly functionRow: string
   readonly controls: string
   readonly control: string
-  readonly switchLabel: string
-  readonly switchText: string
-  readonly switchTrack: string
-  readonly switchThumb: string
-  readonly switchOption: string
-  readonly switchOptionSelected: string
+  readonly modelButton: string
+  readonly modelButtonOpen: string
+  readonly modelButtonName: string
+  readonly modelButtonEffort: string
+  readonly modelButtonArrow: string
+  readonly modelMenu: string
+  readonly modelMenuTitle: string
+  readonly modelMenuHint: string
+  readonly modelMenuDivider: string
+  readonly modelMenuItem: string
   readonly right: string
   readonly sendButton: string
   readonly disabled: string

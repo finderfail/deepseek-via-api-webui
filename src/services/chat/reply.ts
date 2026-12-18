@@ -6,6 +6,7 @@ import type {
   OutputBlockStart,
   TextBlockParam,
 } from '../api/types.js'
+import type { OpenAIContentPart, OpenAIMessage } from '../api/openai.js'
 import type {
   AssistantMessage,
   FileAttachment,
@@ -345,3 +346,128 @@ export const toRequestMessages = (
 /** 思考用时（秒），至少 1 秒 */
 export const getThinkingSeconds = (startedAt: number, endedAt: number) =>
   Math.max(1, Math.round((endedAt - startedAt) / 1000))
+
+const TEXT_FILE_EXTS = new Set([
+  'txt',
+  'md',
+  'markdown',
+  'json',
+  'jsonl',
+  'csv',
+  'tsv',
+  'xml',
+  'yaml',
+  'yml',
+  'toml',
+  'ini',
+  'log',
+  'html',
+  'htm',
+  'css',
+  'js',
+  'mjs',
+  'cjs',
+  'jsx',
+  'ts',
+  'tsx',
+  'py',
+  'rb',
+  'go',
+  'rs',
+  'java',
+  'kt',
+  'c',
+  'h',
+  'cpp',
+  'hpp',
+  'cs',
+  'php',
+  'sh',
+  'bash',
+  'zsh',
+  'sql',
+])
+
+const getExt = (name: string) => {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+}
+
+const isTextAttachment = (file: FileAttachment) =>
+  file.mimeType.startsWith('text/') || TEXT_FILE_EXTS.has(getExt(file.name))
+
+const MAX_TEXT_FILE_CHARS = 100_000
+
+const readDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+
+/**
+ * 把会话转成 OpenAI chat/completions 的 messages：图片按本地原件转成 data URL，
+ * 文本类附件以内联文本发送，其余附件只保留文件名提示；不支持服务端工具与 latest_reminder。
+ */
+export const toOpenAIRequestMessages = async (
+  history: Message[],
+  question: UserMessage,
+  system: string,
+  prefix: AssistantMessage | undefined,
+  loadFile: (id: string) => Promise<Blob | undefined>
+): Promise<OpenAIMessage[]> => {
+  const messages: OpenAIMessage[] = [{ role: 'system', content: system }]
+  const toUserMessage = async (user: UserMessage): Promise<OpenAIMessage | null> => {
+    const parts: OpenAIContentPart[] = []
+    for (const file of user.files) {
+      if (file.isImage) {
+        const blob = await loadFile(file.id).catch(() => undefined)
+        if (blob) {
+          parts.push({ type: 'image_url', image_url: { url: await readDataUrl(blob) } })
+        }
+        continue
+      }
+      const blob = isTextAttachment(file)
+        ? await loadFile(file.id).catch(() => undefined)
+        : undefined
+      if (blob) {
+        const text = (await blob.text()).slice(0, MAX_TEXT_FILE_CHARS)
+        parts.push({ type: 'text', text: `<file name="${file.name}">\n${text}\n</file>` })
+      } else {
+        parts.push({
+          type: 'text',
+          text: `[Attached file not supported by this model: ${file.name}]`,
+        })
+      }
+    }
+    if (user.content) {
+      parts.push({ type: 'text', text: user.content })
+    }
+    if (parts.length === 0) {
+      return null
+    }
+    return {
+      role: 'user',
+      content: parts.length === 1 && parts[0].type === 'text' ? parts[0].text : parts,
+    }
+  }
+
+  for (const [user, reply] of getContextRounds(history)) {
+    const userMessage = await toUserMessage(user)
+    const assistantText = getReplyText(reply)
+    if (!userMessage || !assistantText) {
+      continue
+    }
+    messages.push(userMessage, { role: 'assistant', content: assistantText })
+  }
+  const questionMessage = await toUserMessage(question)
+  if (questionMessage) {
+    messages.push(questionMessage)
+  }
+  const continuation = prefix?.prefix ? getReplyText(prefix) : ''
+  if (continuation) {
+    messages.push({ role: 'assistant', content: continuation })
+  }
+  return messages
+}

@@ -1,12 +1,20 @@
 import clsx from 'clsx'
-import { memo, useCallback, useEffect, useRef } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
+  IconCheckOutline16,
+  IconChevronDownOutline14,
   IconPaperclipOutline16,
   IconSendOutline16,
   IconStopFill16,
-  IconThinkOutline14,
 } from '../base/icons.js'
-import { useSettings, setEffort, setModel, type Effort } from '../../services/settings.js'
+import {
+  useSettings,
+  setEffort,
+  setModel,
+  isEffortLocked,
+  type Effort,
+} from '../../services/settings.js'
 import type { ChatModel } from '../../services/api/types.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
@@ -22,8 +30,8 @@ import {
 } from '../../services/chat/drafts.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { IconButton } from '../base/IconButton.js'
-import { Tooltip } from '../base/Tooltip.js'
-import { ensureApiKey } from '../settings/settingsDialogState.js'
+import { useAnchoredPosition, useDismiss } from '../base/anchored.js'
+import { ensureApiKey, ensureModelApiKey } from '../settings/settingsDialogState.js'
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
@@ -42,86 +50,112 @@ export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: str
 const MODEL_OPTIONS: { value: ChatModel; label: TranslationKey }[] = [
   { value: 'deepseek-flash', label: 'modelFlash' },
   { value: 'deepseek-v4-pro', label: 'modelPro' },
+  { value: 'gpt-6-luna', label: 'modelGpt' },
 ]
 
 const EFFORT_OPTIONS: { value: Effort; label: TranslationKey }[] = [
+  { value: 'none', label: 'effortNone' },
+  { value: 'minimal', label: 'effortMinimal' },
   { value: 'low', label: 'effortLow' },
   { value: 'medium', label: 'effortMedium' },
+  { value: 'high', label: 'effortHigh' },
+  { value: 'xhigh', label: 'effortXHigh' },
+  { value: 'ultra', label: 'effortUltra' },
+  { value: 'max', label: 'effortMax' },
 ]
 
-const ModelSlider = ({ disabled }: { disabled: boolean }) => {
+const ModelMenu = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
   const model = useSettings((state) => state.model)
-  const label = t('model')
-  return (
-    <div className={styles.control}>
-      <Tooltip content={t('modelTooltip')}>
-        <span className={styles.switchLabel}>
-          <span className={styles.switchText}>{label}</span>
-        </span>
-      </Tooltip>
-      <div role="radiogroup" aria-label={label} className={styles.switchTrack} data-model={model}>
-        <span className={styles.switchThumb} aria-hidden />
-        {MODEL_OPTIONS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={model === option.value}
-            className={clsx(
-              styles.switchOption,
-              model === option.value && styles.switchOptionSelected
-            )}
-            disabled={disabled}
-            onClick={() => setModel(option.value)}
-          >
-            {t(option.label)}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-const EffortSlider = ({ disabled }: { disabled: boolean }) => {
-  const t = useTranslate()
   const effort = useSettings((state) => state.effort)
-  const locked = useSettings((state) => state.model === 'deepseek-v4-pro')
-  const label = t('effort')
+  const locked = isEffortLocked(model)
+  const [open, setOpen] = useState(false)
+  const { anchorRef, floatingRef, position } = useAnchoredPosition<
+    HTMLButtonElement,
+    HTMLDivElement
+  >(open, { side: 'top', align: 'start', offset: 6 })
+  useDismiss(open, [anchorRef, floatingRef], () => setOpen(false))
+  const modelLabel = t(
+    MODEL_OPTIONS.find((option) => option.value === model)?.label ?? 'modelFlash'
+  )
+  const effortLabel = t(
+    EFFORT_OPTIONS.find((option) => option.value === effort)?.label ?? 'effortLow'
+  )
   return (
-    <div className={styles.control}>
-      <Tooltip content={locked ? t('effortLockedTooltip') : t('effortTooltip')}>
-        <span className={styles.switchLabel}>
-          <IconThinkOutline14 />
-          <span className={styles.switchText}>{label}</span>
-        </span>
-      </Tooltip>
-      <div
-        role="radiogroup"
-        aria-label={label}
-        className={styles.switchTrack}
-        data-effort={effort}
-        data-disabled={locked}
+    <>
+      <button
+        ref={anchorRef}
+        type="button"
+        className={clsx(styles.modelButton, open && styles.modelButtonOpen)}
+        aria-label={t('model')}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen((value) => !value)}
       >
-        <span className={styles.switchThumb} aria-hidden />
-        {EFFORT_OPTIONS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={effort === option.value}
-            className={clsx(
-              styles.switchOption,
-              effort === option.value && styles.switchOptionSelected
-            )}
-            disabled={disabled || locked}
-            onClick={() => setEffort(option.value)}
-          >
-            {t(option.label)}
-          </button>
-        ))}
-      </div>
-    </div>
+        <span className={styles.modelButtonName}>{modelLabel}</span>
+        <span className={styles.modelButtonEffort}>{effortLabel}</span>
+        <span className={styles.modelButtonArrow}>
+          <IconChevronDownOutline14 />
+        </span>
+      </button>
+      {open && !disabled
+        ? createPortal(
+            <div
+              ref={floatingRef}
+              className={styles.modelMenu}
+              style={position ?? undefined}
+              role="listbox"
+              aria-label={t('model')}
+            >
+              <div className={styles.modelMenuTitle}>{t('model')}</div>
+              {MODEL_OPTIONS.map((option) => (
+                <div
+                  key={option.value}
+                  role="option"
+                  aria-selected={model === option.value}
+                  className={styles.modelMenuItem}
+                  onClick={() => {
+                    setModel(option.value)
+                    setOpen(false)
+                  }}
+                >
+                  <span>{t(option.label)}</span>
+                  {model === option.value ? <IconCheckOutline16 /> : null}
+                </div>
+              ))}
+              <div className={styles.modelMenuDivider} />
+              <div className={styles.modelMenuTitle}>{t('effort')}</div>
+              {locked ? (
+                <>
+                  <div className={styles.modelMenuHint}>{t('effortLockedTooltip')}</div>
+                  <div role="option" aria-selected="true" className={styles.modelMenuItem}>
+                    <span>{t('effortLow')}</span>
+                    <IconCheckOutline16 />
+                  </div>
+                </>
+              ) : (
+                EFFORT_OPTIONS.map((option) => (
+                  <div
+                    key={option.value}
+                    role="option"
+                    aria-selected={effort === option.value}
+                    className={styles.modelMenuItem}
+                    onClick={() => {
+                      setEffort(option.value)
+                      setOpen(false)
+                    }}
+                  >
+                    <span>{t(option.label)}</span>
+                    {effort === option.value ? <IconCheckOutline16 /> : null}
+                  </div>
+                ))
+              )}
+            </div>,
+            document.body
+          )
+        : null}
+    </>
   )
 }
 
@@ -130,7 +164,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments } = draft
   const setText = (value: string) => setDraftText(sessionId, value)
-  const draftReady = useUploads((state) => prepareDraftMessage(draft, state.tasks) !== null)
+  const gpt = useSettings((state) => state.model === 'gpt-6-luna')
+  const tasks = useUploads((state) => state.tasks)
+  const draftReady = prepareDraftMessage(draft, tasks, !gpt) !== null
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
   )
@@ -140,10 +176,16 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const acceptFiles = (files: File[]) => {
-    if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
+    if (files.length === 0 || useChatStore.getState().importingHistory) {
       return
     }
-    const error = addDraftFiles(sessionId, files, useSettings.getState().apiKey ?? '')
+    const state = useSettings.getState()
+    const deepseekKey = state.apiKey ?? ''
+    if (!deepseekKey && state.model !== 'gpt-6-luna') {
+      ensureApiKey()
+      return
+    }
+    const error = addDraftFiles(sessionId, files, deepseekKey, Boolean(deepseekKey))
     if (error) {
       showToast(error)
     }
@@ -201,12 +243,12 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     if (
       useChatStore.getState().importingHistory ||
       voice.status !== 'idle' ||
-      !prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks)
+      !prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks, !gpt)
     ) {
       return
     }
     // 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的草稿。
-    if (!ensureApiKey() || !sendMessage(sessionId)) {
+    if (!ensureModelApiKey() || !sendMessage(sessionId)) {
       return
     }
     stopReadAloud()
@@ -266,8 +308,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       </div>
       <div className={styles.functionRow}>
         <div className={styles.controls}>
-          <ModelSlider disabled={importingHistory} />
-          <EffortSlider disabled={importingHistory} />
+          <ModelMenu disabled={importingHistory} />
         </div>
         <div className={styles.right}>
           <VoiceButton
@@ -289,7 +330,14 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             icon={<IconPaperclipOutline16 />}
             tooltip={t('uploadFile')}
             disabled={importingHistory}
-            onClick={() => ensureApiKey() && fileInputRef.current?.click()}
+            onClick={() => {
+              const state = useSettings.getState()
+              if (state.apiKey || state.model === 'gpt-6-luna') {
+                fileInputRef.current?.click()
+              } else {
+                ensureApiKey()
+              }
+            }}
           />
           <input
             ref={fileInputRef}

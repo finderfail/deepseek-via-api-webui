@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import { ApiError, streamMessage } from '../api/client.js'
+import { streamOpenAIMessage } from '../api/openai.js'
 import type { CreateMessageRequest } from '../api/types.js'
 import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
 import {
@@ -26,6 +27,7 @@ import {
   canContinueReply,
   getContextRounds,
   settleReply,
+  toOpenAIRequestMessages,
   toRequestMessages,
 } from './reply.js'
 import {
@@ -571,7 +573,11 @@ export const sendMessage = (targetSessionId: string | null) => {
   if (get().importingHistory || !get().ready) {
     return false
   }
-  const prepared = prepareDraftMessage(getDraft(targetSessionId), useUploads.getState().tasks)
+  const prepared = prepareDraftMessage(
+    getDraft(targetSessionId),
+    useUploads.getState().tasks,
+    useSettings.getState().model !== 'gpt-6-luna'
+  )
   if (!prepared) {
     return false
   }
@@ -613,8 +619,7 @@ export const sendMessage = (targetSessionId: string | null) => {
     files: files.map(({ id, serverId, name, size, isImage, mimeType }) => ({
       id,
       serverId,
-      // 草稿附件已上传成功，每张图片都在上传前检查过长边，超限的已缩小。
-      imageSizeChecked: isImage,
+      imageSizeChecked: isImage && serverId !== null,
       name,
       size,
       isImage,
@@ -999,10 +1004,13 @@ const waitForRetry = (attempt: number, signal: AbortSignal) =>
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const controller = new AbortController()
-  /** pro 不支持服务端工具、latest_reminder 与自动生成标题 */
+  /** pro 与 gpt-6-luna 不支持服务端工具、latest_reminder 与自动生成标题 */
   const model = initial.model ?? useSettings.getState().model
-  const supportsServerTools = model !== 'deepseek-v4-pro'
-  const supportsLatestReminder = model !== 'deepseek-v4-pro'
+  const gpt = model === 'gpt-6-luna'
+  const supportsServerTools = model !== 'deepseek-v4-pro' && !gpt
+  const supportsLatestReminder = supportsServerTools
+  const loadLocalFile = async (id: string) =>
+    pendingFiles.get(sessionId)?.find((file) => file.id === id)?.blob ?? db.loadFile(id)
   if (supportsServerTools && !getSession(sessionId)?.title) {
     titleRequests.add(controller)
   }
@@ -1022,7 +1030,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       let preparing = true
       let receivedContent = false
       try {
-        const prepared = await prepareFiles(sessionId, request, controller.signal)
+        const prepared = gpt
+          ? { history: request.history, question: request.question, prefix: request.prefix }
+          : await prepareFiles(sessionId, request, controller.signal)
         preparing = false
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
         const latestReminder = prepared.prefix
@@ -1031,29 +1041,44 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         reply = { ...reply, latestReminder }
         updateReply(sessionId, reply)
         persist(sessionId)
-        const messages = toRequestMessages(
-          prepared.history,
-          prepared.question,
-          prepared.prefix,
-          true,
-          latestReminder,
-          supportsLatestReminder
-        )
-        const events = streamMessage(
-          useSettings.getState().apiKey ?? '',
-          {
-            model,
-            system:
-              useSettings.getState().persona === 'fable' ? FABLE_SYSTEM_PROMPT : SYSTEM_PROMPT,
-            messages,
-            thinking: THINKING,
-            output_config: { effort: useSettings.getState().effort },
-            safety_check: SAFETY_CHECK,
-            tools: supportsServerTools ? serverTools() : [],
-            ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
-          },
-          controller.signal
-        )
+        const settings = useSettings.getState()
+        const system = settings.persona === 'fable' ? FABLE_SYSTEM_PROMPT : SYSTEM_PROMPT
+        const events = gpt
+          ? streamOpenAIMessage(
+              settings.openaiApiKey ?? '',
+              {
+                messages: await toOpenAIRequestMessages(
+                  prepared.history,
+                  prepared.question,
+                  system,
+                  prepared.prefix,
+                  loadLocalFile
+                ),
+                reasoning_effort: 'low',
+              },
+              controller.signal
+            )
+          : streamMessage(
+              settings.apiKey ?? '',
+              {
+                model,
+                system,
+                messages: toRequestMessages(
+                  prepared.history,
+                  prepared.question,
+                  prepared.prefix,
+                  true,
+                  latestReminder,
+                  supportsLatestReminder
+                ),
+                thinking: THINKING,
+                output_config: { effort: settings.effort },
+                safety_check: SAFETY_CHECK,
+                tools: supportsServerTools ? serverTools() : [],
+                ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
+              },
+              controller.signal
+            )
         const blockIndexes = new Map<number, number>()
         for await (const event of events) {
           receivedContent ||= event.type === 'content_block_start'

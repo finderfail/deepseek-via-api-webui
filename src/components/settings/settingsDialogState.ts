@@ -23,3 +23,13 @@ export const ensureApiKey = () => {
   openSettings('data')
   return false
 }
+
+/** 当前模型对应的 API Key：gpt-6-luna 用 ProxyAPI 的 Key，其余用 DeepSeek 的 Key */
+export const ensureModelApiKey = () => {
+  const { model, apiKey, openaiApiKey } = useSettings.getState()
+  if (model === 'gpt-6-luna' ? openaiApiKey : apiKey) {
+    return true
+  }
+  openSettings('data')
+  return false
+}
