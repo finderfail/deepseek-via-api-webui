@@ -339,7 +339,7 @@ const TtsVoiceSetting = () => {
   )
 }
 
-/** 助手人格：默认 Hermes 风格，或角色扮演 Claude Fable 5.2 */
+/** 助手人格：默认 Strong Default 风格，或角色扮演 Claude Fable 5.2 */
 const PersonaSetting = () => {
   const t = useTranslate()
   const persona = useSettings((state) => state.persona)

@@ -10,7 +10,7 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 
 export type Effort = 'low' | 'high' | 'max'
 
-/** 助手人格：默认 Hermes 提示词，或角色扮演 Claude Fable 5.2 */
+/** 助手人格：默认 Strong Default 提示词，或角色扮演 Claude Fable 5.2 */
 export type Persona = 'default' | 'fable'
 
 /** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、模型、人格、推理强度、深度思考与智能搜索开关、侧边栏收起状态 */
