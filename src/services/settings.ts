@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ChatModel, ReasoningEffort } from './api/types.js'
+import type { ChatModel } from './api/types.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
@@ -8,7 +8,7 @@ export type Locale = 'zh-CN' | 'en-US'
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
-export type Effort = ReasoningEffort
+export type Effort = 'low' | 'high' | 'max'
 
 /** 助手人格：默认 Hermes 提示词，或角色扮演 Claude Fable 5.2 */
 export type Persona = 'default' | 'fable'
@@ -105,14 +105,18 @@ const isChatModel = (value: string | null): value is ChatModel =>
   value === 'deepseek-flash' || value === 'deepseek-v4-pro' || value === 'gpt-6-luna'
 
 const isEffort = (value: string | null): value is Effort =>
-  value === 'none' ||
-  value === 'minimal' ||
-  value === 'low' ||
-  value === 'medium' ||
-  value === 'high' ||
-  value === 'xhigh' ||
-  value === 'ultra' ||
-  value === 'max'
+  value === 'low' || value === 'high' || value === 'max'
+
+/** 旧版 medium / xhigh / ultra 按服务端别名归到 high / max */
+const legacyEffort = (value: string | null): Effort | null => {
+  if (value === 'medium' || value === 'xhigh') {
+    return 'high'
+  }
+  if (value === 'ultra') {
+    return 'max'
+  }
+  return value === 'minimal' || value === 'none' ? 'low' : null
+}
 
 /** 未保存过时使用默认模型 deepseek-flash */
 const initialModel = (): ChatModel => {
@@ -129,7 +133,10 @@ const initialEffort = (model: ChatModel): Effort => {
     return 'low'
   }
   const saved = read(KEYS.effort)
-  return isEffort(saved) ? saved : 'low'
+  if (isEffort(saved)) {
+    return saved
+  }
+  return legacyEffort(saved) ?? 'low'
 }
 
 const model = initialModel()

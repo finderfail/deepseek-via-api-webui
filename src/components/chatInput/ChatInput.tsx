@@ -54,13 +54,8 @@ const MODEL_OPTIONS: { value: ChatModel; label: TranslationKey }[] = [
 ]
 
 const EFFORT_OPTIONS: { value: Effort; label: TranslationKey }[] = [
-  { value: 'none', label: 'effortNone' },
-  { value: 'minimal', label: 'effortMinimal' },
   { value: 'low', label: 'effortLow' },
-  { value: 'medium', label: 'effortMedium' },
   { value: 'high', label: 'effortHigh' },
-  { value: 'xhigh', label: 'effortXHigh' },
-  { value: 'ultra', label: 'effortUltra' },
   { value: 'max', label: 'effortMax' },
 ]
 
