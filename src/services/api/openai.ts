@@ -85,6 +85,59 @@ const toOpenAIInput = (messages: OpenAIMessage[]) => {
   return { instructions, input }
 }
 
+const extractOutputText = (payload: unknown): string => {
+  if (!isRecord(payload)) {
+    return ''
+  }
+  if (typeof payload.output_text === 'string' && payload.output_text.trim() !== '') {
+    return payload.output_text
+  }
+  const parts: string[] = []
+  const output = Array.isArray(payload.output) ? payload.output : []
+  for (const item of output) {
+    if (!isRecord(item) || item.type !== 'message' || !Array.isArray(item.content)) {
+      continue
+    }
+    for (const part of item.content) {
+      if (isRecord(part) && part.type === 'output_text' && typeof part.text === 'string') {
+        parts.push(part.text)
+      }
+    }
+  }
+  return parts.join(' ').trim()
+}
+
+/** 用 ProxyAPI 模型给首个用户消息生成简短会话标题（非流式、不开启搜索） */
+export const generateOpenAITitle = async (
+  apiKey: string,
+  model: ProxyModel,
+  text: string,
+  signal?: AbortSignal
+): Promise<string> => {
+  const response = await request(`${PROXYAPI_V1}/responses`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: MODEL_IDS[model],
+      instructions:
+        'Generate a short chat title for the user message below. Reply with the title only, at most 6 words, in the same language as the message, without quotes or trailing punctuation.',
+      input: text.slice(0, 2000),
+      reasoning: { effort: 'low' },
+    }),
+    signal,
+  })
+  const payload: unknown = await response.json()
+  return extractOutputText(payload)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^["'«»“”]+|["'«»“”]+$/g, '')
+    .trim()
+    .slice(0, 60)
+}
+
 const citationOf = (annotation: unknown): TextCitation | null => {
   if (!isRecord(annotation) || annotation.type !== 'url_citation') {
     return null
@@ -113,6 +166,9 @@ const toSearchResult = (citation: TextCitation): WebSearchResult => ({
   page_age: null,
 })
 
+const WEB_SEARCH_NOTE =
+  'A web_search tool is available in this conversation. Use it whenever the user asks about recent events, current information, or anything you are unsure about; never reply that you have no internet access without trying web_search first.'
+
 const searchQueries = (action: Record<string, unknown>) => {
   if (typeof action.query === 'string' && action.query.trim() !== '') {
     return [action.query]
@@ -136,6 +192,7 @@ export async function* streamOpenAIMessage(
 ): AsyncGenerator<MessageStreamEvent> {
   const modelId = MODEL_IDS[body.model]
   const { instructions, input } = toOpenAIInput(body.messages)
+  const fullInstructions = instructions ? `${instructions}\n\n${WEB_SEARCH_NOTE}` : WEB_SEARCH_NOTE
   const response = await request(`${PROXYAPI_V1}/responses`, {
     method: 'POST',
     headers: {
@@ -145,7 +202,7 @@ export async function* streamOpenAIMessage(
     },
     body: JSON.stringify({
       model: modelId,
-      ...(instructions ? { instructions } : {}),
+      instructions: fullInstructions,
       input,
       tools: [{ type: 'web_search' }],
       ...(body.reasoning_effort ? { reasoning: { effort: body.reasoning_effort } } : {}),
