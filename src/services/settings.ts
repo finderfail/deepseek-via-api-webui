@@ -7,7 +7,7 @@ export type Locale = 'zh-CN' | 'en-US'
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
-export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+export type Effort = 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 /** 助手人格：默认 Strong Default 提示词，或角色扮演 Claude Fable 5.2 */
 export type Persona = 'default' | 'fable'
@@ -106,7 +106,12 @@ const isChatModel = (value: string | null): value is ChatModel =>
   value === 'gemma-3-4b-it'
 
 const isEffort = (value: string | null): value is Effort =>
-  value === 'low' || value === 'medium' || value === 'high' || value === 'xhigh' || value === 'max'
+  value === 'none' ||
+  value === 'low' ||
+  value === 'medium' ||
+  value === 'high' ||
+  value === 'xhigh' ||
+  value === 'max'
 
 /** 旧版 medium / xhigh / ultra / minimal / none 按服务端别名归到当前档位 */
 const legacyEffort = (value: string | null): Effort | null => {
@@ -143,7 +148,7 @@ const EFFORT_OPTIONS: Record<ChatModel, Effort[]> = {
   'gpt-6-luna': ['low', 'medium'],
   'gpt-oss-120b': ['low', 'medium'],
   'claude-haiku-5-5': ['low'],
-  'gemma-3-4b-it': ['low', 'medium', 'high', 'xhigh', 'max'],
+  'gemma-3-4b-it': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
 }
 
 export const effortOptionsFor = (model: ChatModel): Effort[] => EFFORT_OPTIONS[model]

@@ -152,6 +152,7 @@ export const en = {
   effort: 'Effort',
   effortTooltip: 'How much reasoning the model spends before answering',
   effortLockedTooltip: 'This model always uses Low effort',
+  effortNone: 'None',
   effortLow: 'Low',
   effortMedium: 'Medium',
   effortHigh: 'High',

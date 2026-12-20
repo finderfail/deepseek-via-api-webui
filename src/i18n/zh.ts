@@ -145,6 +145,7 @@ export const zh = {
   effort: '推理强度',
   effortTooltip: '模型在回答前投入的推理量',
   effortLockedTooltip: '该模型固定使用低推理强度',
+  effortNone: '无',
   effortLow: '低',
   effortMedium: '中',
   effortHigh: '高',

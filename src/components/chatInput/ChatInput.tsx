@@ -60,6 +60,7 @@ const MODEL_OPTIONS: { value: ChatModel; label: TranslationKey }[] = [
 ]
 
 const EFFORT_LABELS: Record<Effort, TranslationKey> = {
+  none: 'effortNone',
   low: 'effortLow',
   medium: 'effortMedium',
   high: 'effortHigh',
