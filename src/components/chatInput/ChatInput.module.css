@@ -491,7 +491,7 @@
   border: none;
   border-radius: 50%;
   background: var(--dsw-alias-button-primary-fill);
-  color: var(--dsw-static-neutral-bluish-00);
+  color: var(--dsw-alias-brand-foreground);
   cursor: pointer;
   transition: background 0.2s ease;
 

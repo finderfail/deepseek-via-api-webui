@@ -53,7 +53,7 @@
 }
 
 .primary {
-  color: var(--dsw-alias-label-primary-foreground);
+  color: var(--dsw-alias-brand-foreground);
   background-color: var(--dsw-alias-button-primary-fill);
 
   &:hover:not(:disabled) {
