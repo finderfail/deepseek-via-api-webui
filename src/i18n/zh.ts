@@ -44,6 +44,8 @@ export const zh = {
   mermaidLoading: '图表生成中...',
   mermaidRenderFail: '渲染失败',
   mermaidSwitchLabel: 'Mermaid 图表与代码切换',
+  htmlPreview: '预览',
+  htmlPreviewSwitchLabel: '在 HTML 预览与代码之间切换',
   toolSearchIntro: '搜索',
   messageSearching: '搜索中...',
   imageSearching: '图像搜索中...',

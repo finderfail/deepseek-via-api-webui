@@ -14,6 +14,14 @@
   line-height: 18px;
 }
 
+.preview {
+  display: block;
+  width: 100%;
+  height: 420px;
+  border: none;
+  background: #fff;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
