@@ -6,7 +6,7 @@ import type { MessageStreamEvent, MessageUsage, StopReason } from './types.js'
 /** Universal Kriloud 的 OpenAI 兼容接口（无需密钥） */
 export const UNIVERSAL_ORIGIN = 'https://ai.universalkriloud.com'
 const UNIVERSAL_V1 = `${UNIVERSAL_ORIGIN}/v1`
-const UNIVERSAL_MODEL_ID = 'granite4.2:3b'
+const UNIVERSAL_MODEL_ID = 'ibm-granite/granite-4.2-3b'
 
 type ChatContentPart =
   | { type: 'text'; text: string }
