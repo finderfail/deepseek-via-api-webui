@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import type { ChatModel, ProxyModel } from './api/types.js'
-import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
 export type Locale = 'zh-CN' | 'en-US'
@@ -13,14 +12,13 @@ export type Effort = 'low' | 'medium' | 'high' | 'max'
 /** 助手人格：默认 Strong Default 提示词，或角色扮演 Claude Fable 5.2 */
 export type Persona = 'default' | 'fable'
 
-/** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、模型、人格、推理强度、深度思考与智能搜索开关、侧边栏收起状态 */
+/** 本机设置，存 localStorage：API Key、语言、主题、位置、模型、人格、推理强度、深度思考与智能搜索开关、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
   openaiApiKey: string | null
   locale: Locale
   themePreference: ThemePreference
   location: UserLocation | null
-  ttsVoice: TtsVoice
   model: ChatModel
   persona: Persona
   effort: Effort
@@ -35,7 +33,6 @@ const KEYS = {
   locale: 'chat-demo:locale',
   location: 'chat-demo:location',
   themePreference: 'chat-demo:theme-preference',
-  ttsVoice: 'chat-demo:tts-voice',
   model: 'chat-demo:model',
   persona: 'chat-demo:persona',
   effort: 'chat-demo:effort',
@@ -98,9 +95,6 @@ const initialThemePreference = (): ThemePreference => {
   return saved === 'light' || saved === 'dark' ? saved : 'system'
 }
 
-/** 未保存过时使用服务端默认音色 stella（海星） */
-const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
-
 const isChatModel = (value: string | null): value is ChatModel =>
   value === 'deepseek-flash' ||
   value === 'deepseek-v4-pro' ||
@@ -135,8 +129,8 @@ export const isProxyModel = (model: ChatModel): model is ProxyModel =>
 const EFFORT_OPTIONS: Record<ChatModel, Effort[]> = {
   'deepseek-flash': ['low', 'high', 'max'],
   'deepseek-v4-pro': ['low'],
-  'gpt-6-luna': ['low', 'medium', 'high'],
-  'gpt-oss-120b': ['low', 'medium', 'high'],
+  'gpt-6-luna': ['low', 'medium'],
+  'gpt-oss-120b': ['low', 'medium'],
   'claude-haiku-5-5': ['low'],
 }
 
@@ -166,7 +160,6 @@ export const useSettings = create<Settings>(() => ({
   locale: initialLocale(),
   location: initialLocation(),
   themePreference: initialThemePreference(),
-  ttsVoice: initialTtsVoice(),
   model,
   persona: initialPersona(),
   effort: initialEffort(model),
@@ -189,11 +182,6 @@ export const setLocation = (value: UserLocation | null) => {
 export const setThemePreference = (themePreference: ThemePreference) => {
   write(KEYS.themePreference, themePreference)
   useSettings.setState({ themePreference })
-}
-
-export const setTtsVoice = (ttsVoice: TtsVoice) => {
-  write(KEYS.ttsVoice, ttsVoice)
-  useSettings.setState({ ttsVoice })
 }
 
 export const setApiKey = (apiKey: string | null) => {

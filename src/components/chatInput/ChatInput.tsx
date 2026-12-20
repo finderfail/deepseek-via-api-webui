@@ -30,7 +30,6 @@ import {
   setDraftText,
   useDrafts,
 } from '../../services/chat/drafts.js'
-import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { IconButton } from '../base/IconButton.js'
 import { useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import { ensureApiKey, ensureModelApiKey } from '../settings/settingsDialogState.js'
@@ -267,7 +266,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     if (!ensureModelApiKey() || !sendMessage(sessionId)) {
       return
     }
-    stopReadAloud()
     if (isMobile) {
       textareaRef.current?.blur()
     } else {
@@ -373,7 +371,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               className={styles.sendButton}
               aria-label={t('chatInputStopButtonTooltip')}
               onClick={() => {
-                stopReadAloud()
                 stopReply(sessionId)
               }}
             >

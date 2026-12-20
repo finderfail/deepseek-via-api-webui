@@ -1,6 +1,7 @@
 import type { zh } from './zh.js'
 
 export const en = {
+  appName: 'Kriloud Chat',
   welcomeMessageChat250808: 'How can I help you?',
   contentCaveat: 'AI-generated, for reference only',
   expandSiderbarButton: 'Open sidebar',
@@ -14,7 +15,6 @@ export const en = {
     'Chats or attachments have not been saved locally. Retry before closing this page.',
   sessionDeleteFailed: 'Unable to delete this chat. Please try again.',
   settings: 'Settings',
-  appName: 'DeepSeek-flash via API',
   deleteSessionModalContentTitle: 'Delete chat?',
   deleteSessionWithFilesDescription:
     'This chat and its uploaded files will be permanently deleted and cannot be recovered. Delete this chat?',
@@ -90,9 +90,6 @@ export const en = {
   backupInvalidBranches: 'The message branches in this file are corrupted and cannot be imported.',
   backupInvalidFiles: 'The attachment data in this file is corrupted and cannot be imported.',
   settingsLocalePreference: 'Language',
-  settingsTtsVoice: 'Read-aloud voice',
-  settingsTtsVoiceStella: 'Stella (female)',
-  settingsTtsVoiceTide: 'Tide (male)',
   settingsPersona: 'Assistant persona',
   settingsPersonaDefault: 'Strong Default',
   settingsPersonaFable: 'Claude Fable 5.2',
@@ -192,10 +189,6 @@ export const en = {
   apiKeyInvalidRetry: 'Invalid API Key. Please change it and try again.',
   insufficientBalance: 'Insufficient balance',
   rateLimited: 'Too many requests. Please try again later.',
-  ttsPlay: 'Read aloud',
-  ttsStop: 'Stop reading',
-  ttsUnavailable: 'This answer cannot be read aloud right now',
-  ttsFailed: 'Failed to read aloud. Please try again later.',
   retry: 'Retry',
   latestReminderLanguage: 'English',
   settingsLocaleZhCN: 'Simplified Chinese',
