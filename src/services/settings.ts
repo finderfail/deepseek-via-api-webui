@@ -7,7 +7,7 @@ export type Locale = 'zh-CN' | 'en-US'
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
-export type Effort = 'low' | 'medium' | 'high' | 'max'
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 /** 助手人格：默认 Strong Default 提示词，或角色扮演 Claude Fable 5.2 */
 export type Persona = 'default' | 'fable'
@@ -106,12 +106,12 @@ const isChatModel = (value: string | null): value is ChatModel =>
   value === 'gemma-3-4b-it'
 
 const isEffort = (value: string | null): value is Effort =>
-  value === 'low' || value === 'medium' || value === 'high' || value === 'max'
+  value === 'low' || value === 'medium' || value === 'high' || value === 'xhigh' || value === 'max'
 
-/** 旧版 medium / xhigh / ultra 按服务端别名归到 high / max */
+/** 旧版 medium / xhigh / ultra / minimal / none 按服务端别名归到当前档位 */
 const legacyEffort = (value: string | null): Effort | null => {
   if (value === 'medium' || value === 'xhigh') {
-    return 'high'
+    return value
   }
   if (value === 'ultra') {
     return 'max'
@@ -143,12 +143,12 @@ const EFFORT_OPTIONS: Record<ChatModel, Effort[]> = {
   'gpt-6-luna': ['low', 'medium'],
   'gpt-oss-120b': ['low', 'medium'],
   'claude-haiku-5-5': ['low'],
-  'gemma-3-4b-it': ['low'],
+  'gemma-3-4b-it': ['low', 'medium', 'high', 'xhigh', 'max'],
 }
 
 export const effortOptionsFor = (model: ChatModel): Effort[] => EFFORT_OPTIONS[model]
 
-/** pro、claude-haiku-5-5 与 gemma-3-4b-it 只配低推理强度 */
+/** pro 与 claude-haiku-5-5 只配低推理强度 */
 export const isEffortLocked = (model: ChatModel): boolean => EFFORT_OPTIONS[model].length === 1
 
 const initialEffort = (model: ChatModel): Effort => {
@@ -229,7 +229,7 @@ export const setPersona = (persona: Persona) => {
   useSettings.setState({ persona })
 }
 
-/** pro、claude-haiku-5-5 与 gemma-3-4b-it 固定低推理强度，不允许改动 */
+/** pro 与 claude-haiku-5-5 固定低推理强度，不允许改动 */
 export const setEffort = (effort: Effort) => {
   const { model } = useSettings.getState()
   if (isEffortLocked(model) || !effortOptionsFor(model).includes(effort)) {

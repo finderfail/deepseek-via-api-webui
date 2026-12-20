@@ -102,6 +102,7 @@ export const verifyUniversalKey = async (apiKey: string, signal?: AbortSignal): 
 export async function* streamUniversalMessage(
   messages: OpenAIMessage[],
   apiKey: string,
+  effort: string,
   signal: AbortSignal
 ): AsyncGenerator<MessageStreamEvent> {
   const response = await request(`${UNIVERSAL_V1}/chat/completions`, {
@@ -114,6 +115,7 @@ export async function* streamUniversalMessage(
     body: JSON.stringify({
       model: UNIVERSAL_MODEL_ID,
       messages: toChatMessages(messages),
+      reasoning_effort: effort,
       stream: true,
       stream_options: { include_usage: true },
     }),

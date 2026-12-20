@@ -1101,7 +1101,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                 prepared.prefix,
                 loadLocalFile
               ),
-              reasoning_effort: settings.effort === 'max' ? 'high' : settings.effort,
+              reasoning_effort:
+                settings.effort === 'max' || settings.effort === 'xhigh' ? 'high' : settings.effort,
             },
             controller.signal
           )
@@ -1115,6 +1116,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               loadLocalFile
             ),
             settings.universalApiKey ?? '',
+            settings.effort,
             controller.signal
           )
         } else {

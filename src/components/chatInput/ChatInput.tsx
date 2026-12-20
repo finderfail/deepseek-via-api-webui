@@ -63,7 +63,48 @@ const EFFORT_LABELS: Record<Effort, TranslationKey> = {
   low: 'effortLow',
   medium: 'effortMedium',
   high: 'effortHigh',
+  xhigh: 'effortXHigh',
   max: 'effortMax',
+}
+
+/** 推理强度滑块：离散档位，拖动或方向键切换 */
+const EffortSlider = ({ effort, options }: { effort: Effort; options: Effort[] }) => {
+  const t = useTranslate()
+  const last = options.length - 1
+  const index = Math.max(0, options.indexOf(effort))
+  const thumbSize = 24
+  const position = (i: number) => `calc(${thumbSize / 2}px + (100% - ${thumbSize}px) * ${i / last})`
+  return (
+    <div className={styles.effortSlider}>
+      <div className={styles.effortSliderHeader}>
+        <span className={styles.effortSliderLabel}>{t('effort')}</span>
+        <span className={styles.effortSliderValue}>{t(EFFORT_LABELS[effort])}</span>
+      </div>
+      <div className={styles.effortSliderTrack}>
+        {options.map((value, i) =>
+          i > 0 && i < last ? (
+            <span key={value} className={styles.effortSliderTick} style={{ left: position(i) }} />
+          ) : null
+        )}
+        <input
+          type="range"
+          className={styles.effortSliderInput}
+          min={0}
+          max={last}
+          step={1}
+          value={index}
+          aria-label={t('effort')}
+          aria-valuetext={t(EFFORT_LABELS[effort])}
+          onChange={(event) => {
+            const next = options[Number(event.target.value)]
+            if (next) {
+              setEffort(next)
+            }
+          }}
+        />
+      </div>
+    </div>
+  )
 }
 
 const ModelMenu = ({ disabled }: { disabled: boolean }) => {
@@ -142,9 +183,9 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
                 )
               })}
               <div className={styles.modelMenuDivider} />
-              <div className={styles.modelMenuTitle}>{t('effort')}</div>
               {locked ? (
                 <>
+                  <div className={styles.modelMenuTitle}>{t('effort')}</div>
                   <div className={styles.modelMenuHint}>{t('effortLockedTooltip')}</div>
                   <div role="option" aria-selected="true" className={styles.modelMenuItem}>
                     <span>{t('effortLow')}</span>
@@ -152,21 +193,7 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
                   </div>
                 </>
               ) : (
-                effortOptionsFor(model).map((value) => (
-                  <div
-                    key={value}
-                    role="option"
-                    aria-selected={effort === value}
-                    className={styles.modelMenuItem}
-                    onClick={() => {
-                      setEffort(value)
-                      setOpen(false)
-                    }}
-                  >
-                    <span>{t(EFFORT_LABELS[value])}</span>
-                    {effort === value ? <IconCheckOutline16 /> : null}
-                  </div>
-                ))
+                <EffortSlider effort={effort} options={effortOptionsFor(model)} />
               )}
             </div>,
             document.body

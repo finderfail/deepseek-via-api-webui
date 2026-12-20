@@ -155,10 +155,11 @@ export const en = {
   effortLow: 'Low',
   effortMedium: 'Medium',
   effortHigh: 'High',
+  effortXHigh: 'XHigh',
   effortMax: 'Max',
   model: 'Model',
   modelTooltip:
-    'Model used for replies. DeepSeek-v4 Pro, Claude Haiku 5.5 and Granite 4.2 always use Low effort',
+    'Model used for replies. DeepSeek-v4 Pro and Claude Haiku 5.5 always use Low effort',
   modelFlash: 'DeepSeek Flash',
   modelPro: 'DeepSeek-v4 Pro',
   modelGpt: 'GPT-6 Luna',

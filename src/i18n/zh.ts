@@ -148,10 +148,10 @@ export const zh = {
   effortLow: '低',
   effortMedium: '中',
   effortHigh: '高',
+  effortXHigh: '超高',
   effortMax: '最大',
   model: '模型',
-  modelTooltip:
-    '选择回答使用的模型，DeepSeek-v4 Pro、Claude Haiku 5.5 与 Granite 4.2 固定使用低推理强度',
+  modelTooltip: '选择回答使用的模型，DeepSeek-v4 Pro 与 Claude Haiku 5.5 固定使用低推理强度',
   modelFlash: 'DeepSeek Flash',
   modelPro: 'DeepSeek-v4 Pro',
   modelGpt: 'GPT-6 Luna',
