@@ -17,6 +17,7 @@ import {
 } from '../../services/chat/backup.js'
 import { verifyApiKey } from '../../services/api/client.js'
 import { verifyOpenAIKey } from '../../services/api/openai.js'
+import { verifyUniversalKey } from '../../services/api/universal.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { useChatStore } from '../../services/chat/store.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
@@ -28,6 +29,7 @@ import {
   setOpenaiApiKey,
   setPersona,
   setThemePreference,
+  setUniversalApiKey,
   useSettings,
   type ThemePreference,
 } from '../../services/settings.js'
@@ -68,6 +70,12 @@ const SettingsContent = () => {
   const openaiApiKey = useSettings((state) => state.openaiApiKey)
   const apiKeyEditor = useApiKeyEditor(apiKey, verifyApiKey, setApiKey)
   const openaiApiKeyEditor = useApiKeyEditor(openaiApiKey, verifyOpenAIKey, setOpenaiApiKey)
+  const universalApiKey = useSettings((state) => state.universalApiKey)
+  const universalApiKeyEditor = useApiKeyEditor(
+    universalApiKey,
+    verifyUniversalKey,
+    setUniversalApiKey
+  )
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
   const replacingHistory = useChatStore((state) => state.importingHistory)
@@ -120,6 +128,11 @@ const SettingsContent = () => {
                 label={t('openaiApiKeyLabel')}
                 placeholder={t('openaiApiKeyPlaceholder')}
               />
+              <ApiKeyField
+                editor={universalApiKeyEditor}
+                label={t('universalApiKeyLabel')}
+                placeholder={t('universalApiKeyPlaceholder')}
+              />
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
               <ExportHistory disabled={historyBusy} />
               <SettingCell
@@ -141,6 +154,7 @@ const SettingsContent = () => {
                 <>
                   <ApiKeyConfirm editor={apiKeyEditor} />
                   <ApiKeyConfirm editor={openaiApiKeyEditor} />
+                  <ApiKeyConfirm editor={universalApiKeyEditor} />
                 </>
               ) : null}
             </>
@@ -205,6 +219,7 @@ const useHistoryDelete = () => {
       await clearHistory()
       setApiKey(null)
       setOpenaiApiKey(null)
+      setUniversalApiKey(null)
       setOpened(false)
       showToast({ key: 'historyDeleted' })
     } catch {

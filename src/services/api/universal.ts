@@ -36,13 +36,16 @@ type OpenAIUsage = {
   prompt_tokens_details?: { cached_tokens?: number }
 }
 
+type OpenAIMessageDelta = {
+  content?: string | null
+  reasoning?: string | null
+  reasoning_content?: string | null
+}
+
 type OpenAIChunk = {
   choices?: {
-    delta?: {
-      content?: string | null
-      reasoning?: string | null
-      reasoning_content?: string | null
-    }
+    delta?: OpenAIMessageDelta
+    message?: OpenAIMessageDelta
     finish_reason?: string | null
   }[]
   usage?: OpenAIUsage | null
@@ -61,6 +64,13 @@ const toUsage = (usage: OpenAIUsage): MessageUsage => ({
   output_tokens: usage.completion_tokens ?? 0,
 })
 
+const reasoningOf = (delta: OpenAIMessageDelta): string => {
+  if (typeof delta.reasoning_content === 'string') {
+    return delta.reasoning_content
+  }
+  return typeof delta.reasoning === 'string' ? delta.reasoning : ''
+}
+
 const stopReasonOf = (reason: string | null | undefined): StopReason => {
   switch (reason) {
     case 'length':
@@ -75,17 +85,29 @@ const stopReasonOf = (reason: string | null | undefined): StopReason => {
   }
 }
 
+/** 用 GET /v1/models 校验 Universal Kriloud 的 API Key */
+export const verifyUniversalKey = async (apiKey: string, signal?: AbortSignal): Promise<void> => {
+  await request(`${UNIVERSAL_V1}/models`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${apiKey}` },
+    signal,
+  })
+}
+
 /**
  * POST /v1/chat/completions（stream: true），把 OpenAI 兼容流转换成应用内部的事件序列。
- * 流以 [DONE] 或 finish_reason 收尾。
+ * 流以 [DONE] 或 finish_reason 收尾；不依赖 text/event-stream 响应头（部分网关不带该头），
+ * 网关忽略 stream 直接返回完整 JSON 时按同样的事件序列输出。
  */
 export async function* streamUniversalMessage(
   messages: OpenAIMessage[],
+  apiKey: string,
   signal: AbortSignal
 ): AsyncGenerator<MessageStreamEvent> {
   const response = await request(`${UNIVERSAL_V1}/chat/completions`, {
     method: 'POST',
     headers: {
+      Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
       Accept: 'text/event-stream',
     },
@@ -97,8 +119,7 @@ export async function* streamUniversalMessage(
     }),
     signal,
   })
-  const contentType = response.headers.get('Content-Type') ?? ''
-  if (!response.body || !contentType.includes('text/event-stream')) {
+  if (!response.body) {
     throw await readErrorResponse(response, 'protocol', '')
   }
 
@@ -110,56 +131,37 @@ export async function* streamUniversalMessage(
   let stopReason: StopReason = 'end_turn'
   let usage: MessageUsage | undefined
   let sawFinish = false
+  let sawContent = false
 
-  for await (const { data } of readServerSentEvents(response.body, signal)) {
-    if (data === '[DONE]') {
-      sawFinish = true
-      break
+  function* closeBlock(): Generator<MessageStreamEvent> {
+    if (openBlock !== null) {
+      yield { type: 'content_block_stop', index: blockIndex }
+      openBlock = null
     }
-    let payload: unknown
-    try {
-      payload = JSON.parse(data)
-    } catch {
-      continue
+  }
+
+  function* openBlockOf(kind: 'thinking' | 'text'): Generator<MessageStreamEvent> {
+    if (openBlock === kind) {
+      return
     }
-    if (isErrorBody(payload)) {
-      throw new ApiError('stream', payload.error.message)
+    yield* closeBlock()
+    blockIndex = nextIndex++
+    openBlock = kind
+    sawContent = true
+    yield {
+      type: 'content_block_start',
+      index: blockIndex,
+      content_block:
+        kind === 'thinking'
+          ? { type: 'thinking', thinking: '', signature: '' }
+          : { type: 'text', text: '' },
     }
-    const chunk = payload as OpenAIChunk
-    if (chunk.usage) {
-      usage = toUsage(chunk.usage)
-    }
-    const choice = chunk.choices?.[0]
-    if (!choice) {
-      continue
-    }
-    if (choice.finish_reason) {
-      sawFinish = true
-      stopReason = stopReasonOf(choice.finish_reason)
-    }
-    const delta = choice.delta
-    if (!delta) {
-      continue
-    }
-    const reasoning =
-      typeof delta.reasoning_content === 'string'
-        ? delta.reasoning_content
-        : typeof delta.reasoning === 'string'
-          ? delta.reasoning
-          : ''
+  }
+
+  function* applyDelta(delta: OpenAIMessageDelta): Generator<MessageStreamEvent> {
+    const reasoning = reasoningOf(delta)
     if (reasoning) {
-      if (openBlock !== 'thinking') {
-        if (openBlock) {
-          yield { type: 'content_block_stop', index: blockIndex }
-        }
-        blockIndex = nextIndex++
-        openBlock = 'thinking'
-        yield {
-          type: 'content_block_start',
-          index: blockIndex,
-          content_block: { type: 'thinking', thinking: '', signature: '' },
-        }
-      }
+      yield* openBlockOf('thinking')
       yield {
         type: 'content_block_delta',
         index: blockIndex,
@@ -167,18 +169,7 @@ export async function* streamUniversalMessage(
       }
     }
     if (typeof delta.content === 'string' && delta.content !== '') {
-      if (openBlock !== 'text') {
-        if (openBlock) {
-          yield { type: 'content_block_stop', index: blockIndex }
-        }
-        blockIndex = nextIndex++
-        openBlock = 'text'
-        yield {
-          type: 'content_block_start',
-          index: blockIndex,
-          content_block: { type: 'text', text: '' },
-        }
-      }
+      yield* openBlockOf('text')
       yield {
         type: 'content_block_delta',
         index: blockIndex,
@@ -187,12 +178,64 @@ export async function* streamUniversalMessage(
     }
   }
 
+  const contentType = response.headers.get('Content-Type') ?? ''
+  if (contentType.includes('application/json')) {
+    const payload: unknown = await response.json()
+    if (isErrorBody(payload)) {
+      throw new ApiError('stream', payload.error.message)
+    }
+    const chunk = isRecord(payload) ? (payload as OpenAIChunk) : {}
+    const choice = chunk.choices?.[0]
+    if (chunk.usage) {
+      usage = toUsage(chunk.usage)
+    }
+    if (choice) {
+      sawFinish = true
+      stopReason = stopReasonOf(choice.finish_reason)
+      if (choice.message) {
+        yield* applyDelta(choice.message)
+      }
+    }
+  } else {
+    for await (const { data } of readServerSentEvents(response.body, signal)) {
+      if (data === '[DONE]') {
+        sawFinish = true
+        break
+      }
+      let payload: unknown
+      try {
+        payload = JSON.parse(data)
+      } catch {
+        continue
+      }
+      if (isErrorBody(payload)) {
+        throw new ApiError('stream', payload.error.message)
+      }
+      const chunk = payload as OpenAIChunk
+      if (chunk.usage) {
+        usage = toUsage(chunk.usage)
+      }
+      const choice = chunk.choices?.[0]
+      if (!choice) {
+        continue
+      }
+      if (choice.finish_reason) {
+        sawFinish = true
+        stopReason = stopReasonOf(choice.finish_reason)
+      }
+      if (choice.delta) {
+        yield* applyDelta(choice.delta)
+      }
+    }
+  }
+
   if (!sawFinish) {
-    throw new ApiError('interrupted', '')
+    throw new ApiError('interrupted', sawContent ? '' : { key: 'replyEmptyResponse' })
   }
-  if (openBlock !== null) {
-    yield { type: 'content_block_stop', index: blockIndex }
+  if (!sawContent && stopReason !== 'refusal') {
+    throw new ApiError('protocol', { key: 'replyEmptyResponse' })
   }
+  yield* closeBlock()
   yield {
     type: 'message_delta',
     delta: { stop_reason: stopReason, stop_sequence: null },
@@ -204,11 +247,12 @@ export async function* streamUniversalMessage(
 /** 用 Universal Kriloud 的模型给首个用户消息生成简短会话标题（非流式） */
 export const generateUniversalTitle = async (
   text: string,
+  apiKey: string,
   signal?: AbortSignal
 ): Promise<string> => {
   const response = await request(`${UNIVERSAL_V1}/chat/completions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: UNIVERSAL_MODEL_ID,
       messages: [

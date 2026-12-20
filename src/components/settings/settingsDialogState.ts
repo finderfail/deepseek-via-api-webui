@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { isExternalModel, isProxyModel, useSettings } from '../../services/settings.js'
+import { isProxyModel, isUniversalModel, useSettings } from '../../services/settings.js'
 
 /** 设置弹窗的分组：通用设置 / 数据管理 */
 export type SettingsSection = 'general' | 'data'
@@ -24,12 +24,14 @@ export const ensureApiKey = () => {
   return false
 }
 
-/** 当前模型对应的 API Key：ProxyAPI 模型用 ProxyAPI 的 Key，通用模型免密钥，其余用 DeepSeek 的 Key */
+/** 当前模型对应的 API Key：ProxyAPI 模型用 ProxyAPI 的 Key，Universal 模型用 Universal 的 Key，其余用 DeepSeek 的 Key */
 export const ensureModelApiKey = () => {
-  const { model, apiKey, openaiApiKey } = useSettings.getState()
+  const { model, apiKey, openaiApiKey, universalApiKey } = useSettings.getState()
   const ready = isProxyModel(model)
     ? Boolean(openaiApiKey)
-    : isExternalModel(model) || Boolean(apiKey)
+    : isUniversalModel(model)
+      ? Boolean(universalApiKey)
+      : Boolean(apiKey)
   if (ready) {
     return true
   }

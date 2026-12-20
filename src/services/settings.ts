@@ -16,6 +16,7 @@ export type Persona = 'default' | 'fable'
 type Settings = {
   apiKey: string | null
   openaiApiKey: string | null
+  universalApiKey: string | null
   locale: Locale
   themePreference: ThemePreference
   location: UserLocation | null
@@ -30,6 +31,7 @@ type Settings = {
 const KEYS = {
   apiKey: 'chat-demo:api-key',
   openaiApiKey: 'chat-demo:openai-api-key',
+  universalApiKey: 'chat-demo:universal-api-key',
   locale: 'chat-demo:locale',
   location: 'chat-demo:location',
   themePreference: 'chat-demo:theme-preference',
@@ -131,6 +133,10 @@ export const isProxyModel = (model: ChatModel): model is ProxyModel =>
 export const isExternalModel = (model: ChatModel): model is ProxyModel | UniversalModel =>
   isProxyModel(model) || model === 'gemma-3-4b-it'
 
+/** Universal Kriloud 模型：用单独的 API Key */
+export const isUniversalModel = (model: ChatModel): model is UniversalModel =>
+  model === 'gemma-3-4b-it'
+
 const EFFORT_OPTIONS: Record<ChatModel, Effort[]> = {
   'deepseek-flash': ['low', 'high', 'max'],
   'deepseek-v4-pro': ['low'],
@@ -163,6 +169,7 @@ const initialPersona = (): Persona => (read(KEYS.persona) === 'fable' ? 'fable' 
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
   openaiApiKey: read(KEYS.openaiApiKey),
+  universalApiKey: read(KEYS.universalApiKey),
   locale: initialLocale(),
   location: initialLocation(),
   themePreference: initialThemePreference(),
@@ -198,6 +205,11 @@ export const setApiKey = (apiKey: string | null) => {
 export const setOpenaiApiKey = (openaiApiKey: string | null) => {
   write(KEYS.openaiApiKey, openaiApiKey)
   useSettings.setState({ openaiApiKey })
+}
+
+export const setUniversalApiKey = (universalApiKey: string | null) => {
+  write(KEYS.universalApiKey, universalApiKey)
+  useSettings.setState({ universalApiKey })
 }
 
 /** 切模型时若当前推理强度不适用则降到低 */

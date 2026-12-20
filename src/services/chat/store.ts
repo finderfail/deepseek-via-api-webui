@@ -1026,7 +1026,7 @@ const generateModelTitle = async (sessionId: string, model: ChatModel, question:
   try {
     title = isProxyModel(model)
       ? await generateOpenAITitle(useSettings.getState().openaiApiKey ?? '', model, source)
-      : await generateUniversalTitle(source)
+      : await generateUniversalTitle(source, useSettings.getState().universalApiKey ?? '')
   } catch {
     // 生成标题失败不影响对话，使用首条消息文本
   }
@@ -1114,6 +1114,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               prepared.prefix,
               loadLocalFile
             ),
+            settings.universalApiKey ?? '',
             controller.signal
           )
         } else {

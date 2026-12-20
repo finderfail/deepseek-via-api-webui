@@ -15,6 +15,7 @@ import {
   isEffortLocked,
   isProxyModel,
   isExternalModel,
+  isUniversalModel,
   effortOptionsFor,
   type Effort,
 } from '../../services/settings.js'
@@ -71,6 +72,7 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
   const effort = useSettings((state) => state.effort)
   const hasDeepSeekKey = useSettings((state) => Boolean(state.apiKey))
   const hasOpenAIKey = useSettings((state) => Boolean(state.openaiApiKey))
+  const hasUniversalKey = useSettings((state) => Boolean(state.universalApiKey))
   const locked = isEffortLocked(model)
   const [open, setOpen] = useState(false)
   const { anchorRef, floatingRef, position } = useAnchoredPosition<
@@ -113,7 +115,9 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
               {MODEL_OPTIONS.map((option) => {
                 const available = isProxyModel(option.value)
                   ? hasOpenAIKey
-                  : isExternalModel(option.value) || hasDeepSeekKey
+                  : isUniversalModel(option.value)
+                    ? hasUniversalKey
+                    : hasDeepSeekKey
                 return (
                   <div
                     key={option.value}
