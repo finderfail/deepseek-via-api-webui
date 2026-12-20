@@ -1102,11 +1102,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                 loadLocalFile
               ),
               reasoning_effort:
-                settings.effort === 'max' || settings.effort === 'xhigh'
-                  ? 'high'
-                  : settings.effort === 'none'
-                    ? 'low'
-                    : settings.effort,
+                settings.effort === 'max' || settings.effort === 'xhigh' ? 'high' : settings.effort,
             },
             controller.signal
           )

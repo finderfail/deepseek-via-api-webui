@@ -145,8 +145,8 @@ export const isUniversalModel = (model: ChatModel): model is UniversalModel =>
 const EFFORT_OPTIONS: Record<ChatModel, Effort[]> = {
   'deepseek-flash': ['low', 'high', 'max'],
   'deepseek-v4-pro': ['low'],
-  'gpt-6-luna': ['low', 'medium'],
-  'gpt-oss-120b': ['low', 'medium'],
+  'gpt-6-luna': ['none', 'low', 'medium'],
+  'gpt-oss-120b': ['none', 'low', 'medium'],
   'claude-haiku-5-5': ['low'],
   'gemma-3-4b-it': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
 }

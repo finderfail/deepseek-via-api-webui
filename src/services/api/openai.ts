@@ -31,7 +31,7 @@ export type OpenAIMessage = {
 export type OpenAIChatRequest = {
   model: ProxyModel
   messages: OpenAIMessage[]
-  reasoning_effort?: 'low' | 'medium' | 'high'
+  reasoning_effort?: 'none' | 'low' | 'medium' | 'high'
 }
 
 /** 用 GET /models 校验 ProxyAPI Key（不产生费用） */
