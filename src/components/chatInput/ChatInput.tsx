@@ -50,13 +50,29 @@ export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: str
   return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
 })
 
-const MODEL_OPTIONS: { value: ChatModel; label: TranslationKey }[] = [
-  { value: 'deepseek-flash', label: 'modelFlash' },
-  { value: 'deepseek-v4-pro', label: 'modelPro' },
-  { value: 'gpt-6-luna', label: 'modelGpt' },
-  { value: 'gpt-oss-120b', label: 'modelGptOss' },
-  { value: 'claude-haiku-5-5', label: 'modelClaude' },
-  { value: 'gemma-3-4b-it', label: 'modelGemma' },
+const MODEL_GROUPS: {
+  provider: TranslationKey
+  models: { value: ChatModel; label: TranslationKey }[]
+}[] = [
+  {
+    provider: 'providerUniversal',
+    models: [{ value: 'gemma-3-4b-it', label: 'modelGemma' }],
+  },
+  {
+    provider: 'providerDeepSeek',
+    models: [
+      { value: 'deepseek-flash', label: 'modelFlash' },
+      { value: 'deepseek-v4-pro', label: 'modelPro' },
+    ],
+  },
+  {
+    provider: 'providerOpenAI',
+    models: [
+      { value: 'gpt-6-luna', label: 'modelGpt' },
+      { value: 'gpt-oss-120b', label: 'modelGptOss' },
+      { value: 'claude-haiku-5-5', label: 'modelClaude' },
+    ],
+  },
 ]
 
 const EFFORT_LABELS: Record<Effort, TranslationKey> = {
@@ -123,7 +139,8 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
   >(open, { side: 'top', align: 'start', offset: 6 })
   useDismiss(open, [anchorRef, floatingRef], () => setOpen(false))
   const modelLabel = t(
-    MODEL_OPTIONS.find((option) => option.value === model)?.label ?? 'modelFlash'
+    MODEL_GROUPS.flatMap((group) => group.models).find((option) => option.value === model)
+      ?.label ?? 'modelFlash'
   )
   const effortLabel = t(EFFORT_LABELS[effort])
   return (
@@ -154,35 +171,41 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
               aria-label={t('model')}
             >
               <div className={styles.modelMenuTitle}>{t('model')}</div>
-              {MODEL_OPTIONS.map((option) => {
-                const available = isProxyModel(option.value)
-                  ? hasOpenAIKey
-                  : isUniversalModel(option.value)
-                    ? hasUniversalKey
-                    : hasDeepSeekKey
-                return (
-                  <div
-                    key={option.value}
-                    role="option"
-                    aria-selected={model === option.value}
-                    aria-disabled={!available}
-                    className={clsx(
-                      styles.modelMenuItem,
-                      !available && styles.modelMenuItemDisabled
-                    )}
-                    onClick={() => {
-                      if (!available) {
-                        return
-                      }
-                      setModel(option.value)
-                      setOpen(false)
-                    }}
-                  >
-                    <span>{t(option.label)}</span>
-                    {model === option.value ? <IconCheckOutline16 /> : null}
-                  </div>
-                )
-              })}
+              {MODEL_GROUPS.map((group, groupIndex) => (
+                <div key={group.provider}>
+                  {groupIndex > 0 ? <div className={styles.modelMenuDivider} /> : null}
+                  <div className={styles.modelMenuTitle}>{t(group.provider)}</div>
+                  {group.models.map((option) => {
+                    const available = isProxyModel(option.value)
+                      ? hasOpenAIKey
+                      : isUniversalModel(option.value)
+                        ? hasUniversalKey
+                        : hasDeepSeekKey
+                    return (
+                      <div
+                        key={option.value}
+                        role="option"
+                        aria-selected={model === option.value}
+                        aria-disabled={!available}
+                        className={clsx(
+                          styles.modelMenuItem,
+                          !available && styles.modelMenuItemDisabled
+                        )}
+                        onClick={() => {
+                          if (!available) {
+                            return
+                          }
+                          setModel(option.value)
+                          setOpen(false)
+                        }}
+                      >
+                        <span>{t(option.label)}</span>
+                        {model === option.value ? <IconCheckOutline16 /> : null}
+                      </div>
+                    )
+                  })}
+                </div>
+              ))}
               <div className={styles.modelMenuDivider} />
               {locked ? (
                 <>

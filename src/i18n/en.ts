@@ -161,6 +161,9 @@ export const en = {
   model: 'Model',
   modelTooltip:
     'Model used for replies. DeepSeek-v4 Pro and Claude Haiku 5.5 always use Low effort',
+  providerUniversal: 'Universal Kriloud',
+  providerDeepSeek: 'DeepSeek',
+  providerOpenAI: 'OpenAI',
   modelFlash: 'DeepSeek Flash',
   modelPro: 'DeepSeek-v4 Pro',
   modelGpt: 'GPT-6 Luna',
