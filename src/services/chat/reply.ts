@@ -407,8 +407,8 @@ const readDataUrl = (blob: Blob) =>
   })
 
 /**
- * 把会话转成 OpenAI chat/completions 的 messages：图片按本地原件转成 data URL，
- * 文本类附件以内联文本发送，其余附件只保留文件名提示；不支持服务端工具与 latest_reminder。
+ * 把会话转成 OpenAI Responses 的 input：图片按本地原件转成 data URL，
+ * 文本类附件以内联文本发送，其余附件只保留文件名提示；不支持 latest_reminder。
  */
 export const toOpenAIRequestMessages = async (
   history: Message[],
@@ -424,7 +424,7 @@ export const toOpenAIRequestMessages = async (
       if (file.isImage) {
         const blob = await loadFile(file.id).catch(() => undefined)
         if (blob) {
-          parts.push({ type: 'image_url', image_url: { url: await readDataUrl(blob) } })
+          parts.push({ type: 'input_image', image_url: await readDataUrl(blob) })
         }
         continue
       }
@@ -433,23 +433,23 @@ export const toOpenAIRequestMessages = async (
         : undefined
       if (blob) {
         const text = (await blob.text()).slice(0, MAX_TEXT_FILE_CHARS)
-        parts.push({ type: 'text', text: `<file name="${file.name}">\n${text}\n</file>` })
+        parts.push({ type: 'input_text', text: `<file name="${file.name}">\n${text}\n</file>` })
       } else {
         parts.push({
-          type: 'text',
+          type: 'input_text',
           text: `[Attached file not supported by this model: ${file.name}]`,
         })
       }
     }
     if (user.content) {
-      parts.push({ type: 'text', text: user.content })
+      parts.push({ type: 'input_text', text: user.content })
     }
     if (parts.length === 0) {
       return null
     }
     return {
       role: 'user',
-      content: parts.length === 1 && parts[0].type === 'text' ? parts[0].text : parts,
+      content: parts.length === 1 && parts[0].type === 'input_text' ? parts[0].text : parts,
     }
   }
 
