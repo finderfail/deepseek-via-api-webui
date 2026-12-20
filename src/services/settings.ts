@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ChatModel, ProxyModel } from './api/types.js'
+import type { ChatModel, ProxyModel, UniversalModel } from './api/types.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
 export type Locale = 'zh-CN' | 'en-US'
@@ -100,7 +100,8 @@ const isChatModel = (value: string | null): value is ChatModel =>
   value === 'deepseek-v4-pro' ||
   value === 'gpt-6-luna' ||
   value === 'gpt-oss-120b' ||
-  value === 'claude-haiku-5-5'
+  value === 'claude-haiku-5-5' ||
+  value === 'gemma-3-4b-it'
 
 const isEffort = (value: string | null): value is Effort =>
   value === 'low' || value === 'medium' || value === 'high' || value === 'max'
@@ -126,17 +127,22 @@ const initialModel = (): ChatModel => {
 export const isProxyModel = (model: ChatModel): model is ProxyModel =>
   model === 'gpt-6-luna' || model === 'gpt-oss-120b' || model === 'claude-haiku-5-5'
 
+/** 非 DeepSeek 模型：走 OpenAI 兼容接口，附件不上传到 DeepSeek、不支持服务端工具与 latest_reminder */
+export const isExternalModel = (model: ChatModel): model is ProxyModel | UniversalModel =>
+  isProxyModel(model) || model === 'gemma-3-4b-it'
+
 const EFFORT_OPTIONS: Record<ChatModel, Effort[]> = {
   'deepseek-flash': ['low', 'high', 'max'],
   'deepseek-v4-pro': ['low'],
   'gpt-6-luna': ['low', 'medium'],
   'gpt-oss-120b': ['low', 'medium'],
   'claude-haiku-5-5': ['low'],
+  'gemma-3-4b-it': ['low'],
 }
 
 export const effortOptionsFor = (model: ChatModel): Effort[] => EFFORT_OPTIONS[model]
 
-/** pro 与 claude-haiku-5-5 只配低推理强度 */
+/** pro、claude-haiku-5-5 与 gemma-3-4b-it 只配低推理强度 */
 export const isEffortLocked = (model: ChatModel): boolean => EFFORT_OPTIONS[model].length === 1
 
 const initialEffort = (model: ChatModel): Effort => {
@@ -211,7 +217,7 @@ export const setPersona = (persona: Persona) => {
   useSettings.setState({ persona })
 }
 
-/** pro 与 claude-haiku-5-5 固定低推理强度，不允许改动 */
+/** pro、claude-haiku-5-5 与 gemma-3-4b-it 固定低推理强度，不允许改动 */
 export const setEffort = (effort: Effort) => {
   const { model } = useSettings.getState()
   if (isEffortLocked(model) || !effortOptionsFor(model).includes(effort)) {

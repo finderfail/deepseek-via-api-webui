@@ -6,7 +6,10 @@
 
 export type ProxyModel = 'gpt-6-luna' | 'gpt-oss-120b' | 'claude-haiku-5-5'
 
-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro' | ProxyModel
+/** Universal Kriloud 的免密钥模型 */
+export type UniversalModel = 'gemma-3-4b-it'
+
+export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro' | ProxyModel | UniversalModel
 
 // ---------- 响应：内容块 ----------
 

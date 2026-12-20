@@ -14,6 +14,7 @@ import {
   setModel,
   isEffortLocked,
   isProxyModel,
+  isExternalModel,
   effortOptionsFor,
   type Effort,
 } from '../../services/settings.js'
@@ -54,6 +55,7 @@ const MODEL_OPTIONS: { value: ChatModel; label: TranslationKey }[] = [
   { value: 'gpt-6-luna', label: 'modelGpt' },
   { value: 'gpt-oss-120b', label: 'modelGptOss' },
   { value: 'claude-haiku-5-5', label: 'modelClaude' },
+  { value: 'gemma-3-4b-it', label: 'modelGemma' },
 ]
 
 const EFFORT_LABELS: Record<Effort, TranslationKey> = {
@@ -109,7 +111,9 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
             >
               <div className={styles.modelMenuTitle}>{t('model')}</div>
               {MODEL_OPTIONS.map((option) => {
-                const available = isProxyModel(option.value) ? hasOpenAIKey : hasDeepSeekKey
+                const available = isProxyModel(option.value)
+                  ? hasOpenAIKey
+                  : isExternalModel(option.value) || hasDeepSeekKey
                 return (
                   <div
                     key={option.value}
@@ -173,9 +177,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments } = draft
   const setText = (value: string) => setDraftText(sessionId, value)
-  const proxy = useSettings((state) => isProxyModel(state.model))
+  const external = useSettings((state) => isExternalModel(state.model))
   const tasks = useUploads((state) => state.tasks)
-  const draftReady = prepareDraftMessage(draft, tasks, !proxy) !== null
+  const draftReady = prepareDraftMessage(draft, tasks, !external) !== null
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
   )
@@ -190,11 +194,16 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     }
     const state = useSettings.getState()
     const deepseekKey = state.apiKey ?? ''
-    if (!deepseekKey && !isProxyModel(state.model)) {
+    if (!deepseekKey && !isExternalModel(state.model)) {
       ensureApiKey()
       return
     }
-    const error = addDraftFiles(sessionId, files, deepseekKey, Boolean(deepseekKey))
+    const error = addDraftFiles(
+      sessionId,
+      files,
+      deepseekKey,
+      !isExternalModel(state.model) && Boolean(deepseekKey)
+    )
     if (error) {
       showToast(error)
     }
@@ -246,10 +255,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const recording = voice.status === 'recording'
 
   useEffect(() => {
-    if (proxy) {
+    if (external) {
       cancelVoice()
     }
-  }, [cancelVoice, proxy])
+  }, [cancelVoice, external])
 
   // 排队、上传中或上传失败的附件都留在输入框，全部上传成功后才能发送
   const canSend = !importingHistory && !streaming && voice.status === 'idle' && draftReady
@@ -258,7 +267,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     if (
       useChatStore.getState().importingHistory ||
       voice.status !== 'idle' ||
-      !prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks, !proxy)
+      !prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks, !external)
     ) {
       return
     }
@@ -327,8 +336,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         <div className={styles.right}>
           <VoiceButton
             status={voice.status}
-            disabled={!voice.available || proxy}
-            disabledReason={proxy ? t('voiceInputUnavailableModel') : undefined}
+            disabled={!voice.available || external}
+            disabledReason={external ? t('voiceInputUnavailableModel') : undefined}
             seconds={voice.seconds}
             onClick={() => {
               if (
@@ -347,7 +356,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             disabled={importingHistory}
             onClick={() => {
               const state = useSettings.getState()
-              if (state.apiKey || isProxyModel(state.model)) {
+              if (state.apiKey || isExternalModel(state.model)) {
                 fileInputRef.current?.click()
               } else {
                 ensureApiKey()

@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import { ApiError, streamMessage } from '../api/client.js'
 import { generateOpenAITitle, streamOpenAIMessage } from '../api/openai.js'
-import type { CreateMessageRequest, ProxyModel } from '../api/types.js'
+import { generateUniversalTitle, streamUniversalMessage } from '../api/universal.js'
+import type { ChatModel, CreateMessageRequest, MessageStreamEvent } from '../api/types.js'
 import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
 import {
   cancelUpload,
@@ -11,7 +12,7 @@ import {
   uploadAttachment,
   useUploads,
 } from '../attachments.js'
-import { isProxyModel, useSettings } from '../settings.js'
+import { isExternalModel, isProxyModel, useSettings } from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import * as db from './db.js'
 import {
@@ -589,7 +590,7 @@ export const sendMessage = (targetSessionId: string | null) => {
   const prepared = prepareDraftMessage(
     getDraft(targetSessionId),
     useUploads.getState().tasks,
-    !isProxyModel(useSettings.getState().model)
+    !isExternalModel(useSettings.getState().model)
   )
   if (!prepared) {
     return false
@@ -1015,15 +1016,17 @@ const fallbackTitle = (question: UserMessage) => {
   return text.replace(/\s+/g, ' ').trim().slice(0, 60)
 }
 
-/** ProxyAPI 模型的首轮回答结束后生成会话标题；生成失败时退回首条消息文本 */
-const generateProxyTitle = async (sessionId: string, model: ProxyModel, question: UserMessage) => {
+/** 非 DeepSeek 模型的首轮回答结束后生成会话标题；生成失败时退回首条消息文本 */
+const generateModelTitle = async (sessionId: string, model: ChatModel, question: UserMessage) => {
   const source = fallbackTitle(question)
   if (source === '') {
     return
   }
   let title = ''
   try {
-    title = await generateOpenAITitle(useSettings.getState().openaiApiKey ?? '', model, source)
+    title = isProxyModel(model)
+      ? await generateOpenAITitle(useSettings.getState().openaiApiKey ?? '', model, source)
+      : await generateUniversalTitle(source)
   } catch {
     // 生成标题失败不影响对话，使用首条消息文本
   }
@@ -1045,10 +1048,11 @@ const generateProxyTitle = async (sessionId: string, model: ProxyModel, question
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const controller = new AbortController()
-  /** pro 与 ProxyAPI 模型不支持服务端工具与 latest_reminder；ProxyAPI 模型的标题在首轮结束后另发请求生成 */
+  /** pro 与非 DeepSeek 模型不支持服务端工具与 latest_reminder；非 DeepSeek 模型的标题在首轮结束后另发请求生成 */
   const model = initial.model ?? useSettings.getState().model
   const proxy = isProxyModel(model)
-  const supportsServerTools = model !== 'deepseek-v4-pro' && !proxy
+  const external = isExternalModel(model)
+  const supportsServerTools = model !== 'deepseek-v4-pro' && !external
   const supportsLatestReminder = supportsServerTools
   const loadLocalFile = async (id: string) =>
     pendingFiles.get(sessionId)?.find((file) => file.id === id)?.blob ?? db.loadFile(id)
@@ -1071,7 +1075,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       let preparing = true
       let receivedContent = false
       try {
-        const prepared = proxy
+        const prepared = external
           ? { history: request.history, question: request.question, prefix: request.prefix }
           : await prepareFiles(sessionId, request, controller.signal)
         preparing = false
@@ -1084,43 +1088,57 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         persist(sessionId)
         const settings = useSettings.getState()
         const system = settings.persona === 'fable' ? FABLE_SYSTEM_PROMPT : SYSTEM_PROMPT
-        const events = proxy
-          ? streamOpenAIMessage(
-              settings.openaiApiKey ?? '',
-              {
-                model,
-                messages: await toOpenAIRequestMessages(
-                  prepared.history,
-                  prepared.question,
-                  system,
-                  prepared.prefix,
-                  loadLocalFile
-                ),
-                reasoning_effort: settings.effort === 'max' ? 'high' : settings.effort,
-              },
-              controller.signal
-            )
-          : streamMessage(
-              settings.apiKey ?? '',
-              {
-                model,
+        let events: AsyncGenerator<MessageStreamEvent>
+        if (proxy) {
+          events = streamOpenAIMessage(
+            settings.openaiApiKey ?? '',
+            {
+              model,
+              messages: await toOpenAIRequestMessages(
+                prepared.history,
+                prepared.question,
                 system,
-                messages: toRequestMessages(
-                  prepared.history,
-                  prepared.question,
-                  prepared.prefix,
-                  true,
-                  latestReminder,
-                  supportsLatestReminder
-                ),
-                thinking: THINKING,
-                output_config: { effort: settings.effort },
-                safety_check: SAFETY_CHECK,
-                tools: supportsServerTools ? serverTools() : [],
-                ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
-              },
-              controller.signal
-            )
+                prepared.prefix,
+                loadLocalFile
+              ),
+              reasoning_effort: settings.effort === 'max' ? 'high' : settings.effort,
+            },
+            controller.signal
+          )
+        } else if (external) {
+          events = streamUniversalMessage(
+            await toOpenAIRequestMessages(
+              prepared.history,
+              prepared.question,
+              system,
+              prepared.prefix,
+              loadLocalFile
+            ),
+            controller.signal
+          )
+        } else {
+          events = streamMessage(
+            settings.apiKey ?? '',
+            {
+              model,
+              system,
+              messages: toRequestMessages(
+                prepared.history,
+                prepared.question,
+                prepared.prefix,
+                true,
+                latestReminder,
+                supportsLatestReminder
+              ),
+              thinking: THINKING,
+              output_config: { effort: settings.effort },
+              safety_check: SAFETY_CHECK,
+              tools: supportsServerTools ? serverTools() : [],
+              ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
+            },
+            controller.signal
+          )
+        }
         const blockIndexes = new Map<number, number>()
         for await (const event of events) {
           receivedContent ||= event.type === 'content_block_start'
@@ -1191,8 +1209,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         break
       }
     }
-    if (proxy && reply.status === 'done' && !getSession(sessionId)?.title) {
-      void generateProxyTitle(sessionId, model, request.question)
+    if (external && reply.status === 'done' && !getSession(sessionId)?.title) {
+      void generateModelTitle(sessionId, model, request.question)
     }
   } finally {
     titleRequests.delete(controller)
