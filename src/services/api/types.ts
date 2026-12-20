@@ -4,7 +4,9 @@
  * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
  */
 
-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro' | 'gpt-6-luna'
+export type ProxyModel = 'gpt-6-luna' | 'gpt-oss-120b' | 'claude-haiku-5-5'
+
+export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro' | ProxyModel
 
 // ---------- 响应：内容块 ----------
 

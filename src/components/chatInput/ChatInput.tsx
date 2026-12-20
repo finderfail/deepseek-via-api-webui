@@ -13,6 +13,8 @@ import {
   setEffort,
   setModel,
   isEffortLocked,
+  isProxyModel,
+  effortOptionsFor,
   type Effort,
 } from '../../services/settings.js'
 import type { ChatModel } from '../../services/api/types.js'
@@ -51,13 +53,16 @@ const MODEL_OPTIONS: { value: ChatModel; label: TranslationKey }[] = [
   { value: 'deepseek-flash', label: 'modelFlash' },
   { value: 'deepseek-v4-pro', label: 'modelPro' },
   { value: 'gpt-6-luna', label: 'modelGpt' },
+  { value: 'gpt-oss-120b', label: 'modelGptOss' },
+  { value: 'claude-haiku-5-5', label: 'modelClaude' },
 ]
 
-const EFFORT_OPTIONS: { value: Effort; label: TranslationKey }[] = [
-  { value: 'low', label: 'effortLow' },
-  { value: 'high', label: 'effortHigh' },
-  { value: 'max', label: 'effortMax' },
-]
+const EFFORT_LABELS: Record<Effort, TranslationKey> = {
+  low: 'effortLow',
+  medium: 'effortMedium',
+  high: 'effortHigh',
+  max: 'effortMax',
+}
 
 const ModelMenu = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
@@ -75,9 +80,7 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
   const modelLabel = t(
     MODEL_OPTIONS.find((option) => option.value === model)?.label ?? 'modelFlash'
   )
-  const effortLabel = t(
-    EFFORT_OPTIONS.find((option) => option.value === effort)?.label ?? 'effortLow'
-  )
+  const effortLabel = t(EFFORT_LABELS[effort])
   return (
     <>
       <button
@@ -107,7 +110,7 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
             >
               <div className={styles.modelMenuTitle}>{t('model')}</div>
               {MODEL_OPTIONS.map((option) => {
-                const available = option.value === 'gpt-6-luna' ? hasOpenAIKey : hasDeepSeekKey
+                const available = isProxyModel(option.value) ? hasOpenAIKey : hasDeepSeekKey
                 return (
                   <div
                     key={option.value}
@@ -142,19 +145,19 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
                   </div>
                 </>
               ) : (
-                EFFORT_OPTIONS.map((option) => (
+                effortOptionsFor(model).map((value) => (
                   <div
-                    key={option.value}
+                    key={value}
                     role="option"
-                    aria-selected={effort === option.value}
+                    aria-selected={effort === value}
                     className={styles.modelMenuItem}
                     onClick={() => {
-                      setEffort(option.value)
+                      setEffort(value)
                       setOpen(false)
                     }}
                   >
-                    <span>{t(option.label)}</span>
-                    {effort === option.value ? <IconCheckOutline16 /> : null}
+                    <span>{t(EFFORT_LABELS[value])}</span>
+                    {effort === value ? <IconCheckOutline16 /> : null}
                   </div>
                 ))
               )}
@@ -171,9 +174,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments } = draft
   const setText = (value: string) => setDraftText(sessionId, value)
-  const gpt = useSettings((state) => state.model === 'gpt-6-luna')
+  const proxy = useSettings((state) => isProxyModel(state.model))
   const tasks = useUploads((state) => state.tasks)
-  const draftReady = prepareDraftMessage(draft, tasks, !gpt) !== null
+  const draftReady = prepareDraftMessage(draft, tasks, !proxy) !== null
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
   )
@@ -188,7 +191,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     }
     const state = useSettings.getState()
     const deepseekKey = state.apiKey ?? ''
-    if (!deepseekKey && state.model !== 'gpt-6-luna') {
+    if (!deepseekKey && !isProxyModel(state.model)) {
       ensureApiKey()
       return
     }
@@ -244,10 +247,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const recording = voice.status === 'recording'
 
   useEffect(() => {
-    if (gpt) {
+    if (proxy) {
       cancelVoice()
     }
-  }, [cancelVoice, gpt])
+  }, [cancelVoice, proxy])
 
   // 排队、上传中或上传失败的附件都留在输入框，全部上传成功后才能发送
   const canSend = !importingHistory && !streaming && voice.status === 'idle' && draftReady
@@ -256,7 +259,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     if (
       useChatStore.getState().importingHistory ||
       voice.status !== 'idle' ||
-      !prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks, !gpt)
+      !prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks, !proxy)
     ) {
       return
     }
@@ -326,8 +329,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         <div className={styles.right}>
           <VoiceButton
             status={voice.status}
-            disabled={!voice.available || gpt}
-            disabledReason={gpt ? t('voiceInputUnavailableModel') : undefined}
+            disabled={!voice.available || proxy}
+            disabledReason={proxy ? t('voiceInputUnavailableModel') : undefined}
             seconds={voice.seconds}
             onClick={() => {
               if (
@@ -346,7 +349,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             disabled={importingHistory}
             onClick={() => {
               const state = useSettings.getState()
-              if (state.apiKey || state.model === 'gpt-6-luna') {
+              if (state.apiKey || isProxyModel(state.model)) {
                 fileInputRef.current?.click()
               } else {
                 ensureApiKey()

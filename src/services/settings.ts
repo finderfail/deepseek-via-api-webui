@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ChatModel } from './api/types.js'
+import type { ChatModel, ProxyModel } from './api/types.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
@@ -8,7 +8,7 @@ export type Locale = 'zh-CN' | 'en-US'
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
-export type Effort = 'low' | 'high' | 'max'
+export type Effort = 'low' | 'medium' | 'high' | 'max'
 
 /** 助手人格：默认 Strong Default 提示词，或角色扮演 Claude Fable 5.2 */
 export type Persona = 'default' | 'fable'
@@ -102,10 +102,14 @@ const initialThemePreference = (): ThemePreference => {
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
 
 const isChatModel = (value: string | null): value is ChatModel =>
-  value === 'deepseek-flash' || value === 'deepseek-v4-pro' || value === 'gpt-6-luna'
+  value === 'deepseek-flash' ||
+  value === 'deepseek-v4-pro' ||
+  value === 'gpt-6-luna' ||
+  value === 'gpt-oss-120b' ||
+  value === 'claude-haiku-5-5'
 
 const isEffort = (value: string | null): value is Effort =>
-  value === 'low' || value === 'high' || value === 'max'
+  value === 'low' || value === 'medium' || value === 'high' || value === 'max'
 
 /** 旧版 medium / xhigh / ultra 按服务端别名归到 high / max */
 const legacyEffort = (value: string | null): Effort | null => {
@@ -124,19 +128,31 @@ const initialModel = (): ChatModel => {
   return isChatModel(saved) ? saved : 'deepseek-flash'
 }
 
-/** pro 与 gpt-6-luna 只配低推理强度 */
-export const isEffortLocked = (model: ChatModel): boolean =>
-  model === 'deepseek-v4-pro' || model === 'gpt-6-luna'
+/** ProxyAPI 模型（OpenAI 与 Claude）用 ProxyAPI 的 Key */
+export const isProxyModel = (model: ChatModel): model is ProxyModel =>
+  model === 'gpt-6-luna' || model === 'gpt-oss-120b' || model === 'claude-haiku-5-5'
+
+const EFFORT_OPTIONS: Record<ChatModel, Effort[]> = {
+  'deepseek-flash': ['low', 'high', 'max'],
+  'deepseek-v4-pro': ['low'],
+  'gpt-6-luna': ['low', 'medium', 'high'],
+  'gpt-oss-120b': ['low', 'medium', 'high'],
+  'claude-haiku-5-5': ['low'],
+}
+
+export const effortOptionsFor = (model: ChatModel): Effort[] => EFFORT_OPTIONS[model]
+
+/** pro 与 claude-haiku-5-5 只配低推理强度 */
+export const isEffortLocked = (model: ChatModel): boolean => EFFORT_OPTIONS[model].length === 1
 
 const initialEffort = (model: ChatModel): Effort => {
-  if (isEffortLocked(model)) {
-    return 'low'
-  }
+  const options = effortOptionsFor(model)
   const saved = read(KEYS.effort)
-  if (isEffort(saved)) {
+  if (isEffort(saved) && options.includes(saved)) {
     return saved
   }
-  return legacyEffort(saved) ?? 'low'
+  const legacy = legacyEffort(saved)
+  return legacy && options.includes(legacy) ? legacy : 'low'
 }
 
 const model = initialModel()
@@ -190,10 +206,11 @@ export const setOpenaiApiKey = (openaiApiKey: string | null) => {
   useSettings.setState({ openaiApiKey })
 }
 
-/** 切到 pro 或 gpt-6-luna 时同时把推理强度降到低 */
+/** 切模型时若当前推理强度不适用则降到低 */
 export const setModel = (model: ChatModel) => {
   write(KEYS.model, model)
-  if (isEffortLocked(model)) {
+  const { effort } = useSettings.getState()
+  if (!effortOptionsFor(model).includes(effort)) {
     write(KEYS.effort, 'low')
     useSettings.setState({ model, effort: 'low' })
   } else {
@@ -206,9 +223,10 @@ export const setPersona = (persona: Persona) => {
   useSettings.setState({ persona })
 }
 
-/** pro 与 gpt-6-luna 固定低推理强度，不允许改动 */
+/** pro 与 claude-haiku-5-5 固定低推理强度，不允许改动 */
 export const setEffort = (effort: Effort) => {
-  if (isEffortLocked(useSettings.getState().model)) {
+  const { model } = useSettings.getState()
+  if (isEffortLocked(model) || !effortOptionsFor(model).includes(effort)) {
     return
   }
   write(KEYS.effort, effort)

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { memo } from 'react'
 import { useTranslate } from '../../i18n/index.js'
-import { useSettings } from '../../services/settings.js'
+import { isProxyModel, useSettings } from '../../services/settings.js'
 import { useUploads, type UploadTask } from '../../services/attachments.js'
 import type { DraftAttachment } from '../../services/chat/drafts.js'
 import { IconCloseFill14, IconRefreshOutline16 } from '../base/icons.js'
@@ -51,9 +51,9 @@ const AttachmentItem = ({
 }) => {
   const t = useTranslate()
   const { image, url, link } = useFileView(item.file, item.file.name)
-  const gpt = useSettings((state) => state.model === 'gpt-6-luna')
+  const proxy = useSettings((state) => isProxyModel(state.model))
   const storedTask = useUploads((state) => state.tasks[item.id])
-  const task: UploadTask = gpt ? { status: 'done', serverId: '' } : (storedTask ?? UPLOADING)
+  const task: UploadTask = proxy ? { status: 'done', serverId: '' } : (storedTask ?? UPLOADING)
   const status = task.status
   const error = task.status === 'error' ? t(task.error.key, task.error.params) : undefined
   // 过大、格式不支持等重试无效的失败只提示原因，需删除后再发送

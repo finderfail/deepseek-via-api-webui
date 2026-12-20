@@ -1,12 +1,16 @@
 import { ApiError, readErrorResponse, request } from './client.js'
 import { readServerSentEvents } from './sse.js'
-import type { MessageStreamEvent, MessageUsage, StopReason } from './types.js'
+import type { MessageStreamEvent, MessageUsage, ProxyModel, StopReason } from './types.js'
 
 /** ProxyAPI 的 OpenAI 兼容接口 */
 export const PROXYAPI_ORIGIN = 'https://api.proxyapi.ru'
 const PROXYAPI_V1 = `${PROXYAPI_ORIGIN}/v1`
 /** ProxyAPI 目录里的模型标识 */
-export const OPENAI_MODEL_ID = 'openai/gpt-6-luna'
+const MODEL_IDS: Record<ProxyModel, string> = {
+  'gpt-6-luna': 'openai/gpt-6-luna',
+  'gpt-oss-120b': 'openai/gpt-oss-120b',
+  'claude-haiku-5-5': 'anthropic/claude-haiku-5-5',
+}
 
 export type OpenAIContentPart =
   | { type: 'text'; text: string }
@@ -18,8 +22,9 @@ export type OpenAIMessage = {
 }
 
 export type OpenAIChatRequest = {
+  model: ProxyModel
   messages: OpenAIMessage[]
-  reasoning_effort?: 'low'
+  reasoning_effort?: 'low' | 'medium' | 'high'
 }
 
 /** 用 GET /models 校验 ProxyAPI Key（不产生费用） */
@@ -78,13 +83,14 @@ const stopReasonOf = (reason: string | null | undefined): StopReason => {
 
 /**
  * POST /v1/chat/completions（stream: true），把 OpenAI 流转换成应用内部的事件序列。
- * 只请求固定模型与低推理强度；流以 [DONE] 或 finish_reason 收尾。
+ * 流以 [DONE] 或 finish_reason 收尾。
  */
 export async function* streamOpenAIMessage(
   apiKey: string,
   body: OpenAIChatRequest,
   signal: AbortSignal
 ): AsyncGenerator<MessageStreamEvent> {
+  const modelId = MODEL_IDS[body.model]
   const response = await request(`${PROXYAPI_V1}/chat/completions`, {
     method: 'POST',
     headers: {
@@ -93,7 +99,7 @@ export async function* streamOpenAIMessage(
       Accept: 'text/event-stream',
     },
     body: JSON.stringify({
-      model: OPENAI_MODEL_ID,
+      model: modelId,
       messages: body.messages,
       ...(body.reasoning_effort ? { reasoning_effort: body.reasoning_effort } : {}),
       stream: true,
@@ -106,7 +112,7 @@ export async function* streamOpenAIMessage(
     throw await readErrorResponse(response, 'protocol', '')
   }
 
-  yield { type: 'message_start', message: { id: '', model: OPENAI_MODEL_ID } }
+  yield { type: 'message_start', message: { id: '', model: modelId } }
 
   let blockIndex = -1
   let openBlock: 'thinking' | 'text' | null = null

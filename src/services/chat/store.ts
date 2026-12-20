@@ -11,7 +11,7 @@ import {
   uploadAttachment,
   useUploads,
 } from '../attachments.js'
-import { useSettings } from '../settings.js'
+import { isProxyModel, useSettings } from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import * as db from './db.js'
 import {
@@ -576,7 +576,7 @@ export const sendMessage = (targetSessionId: string | null) => {
   const prepared = prepareDraftMessage(
     getDraft(targetSessionId),
     useUploads.getState().tasks,
-    useSettings.getState().model !== 'gpt-6-luna'
+    !isProxyModel(useSettings.getState().model)
   )
   if (!prepared) {
     return false
@@ -1004,10 +1004,10 @@ const waitForRetry = (attempt: number, signal: AbortSignal) =>
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const controller = new AbortController()
-  /** pro 与 gpt-6-luna 不支持服务端工具、latest_reminder 与自动生成标题 */
+  /** pro 与 ProxyAPI 模型不支持服务端工具、latest_reminder 与自动生成标题 */
   const model = initial.model ?? useSettings.getState().model
-  const gpt = model === 'gpt-6-luna'
-  const supportsServerTools = model !== 'deepseek-v4-pro' && !gpt
+  const proxy = isProxyModel(model)
+  const supportsServerTools = model !== 'deepseek-v4-pro' && !proxy
   const supportsLatestReminder = supportsServerTools
   const loadLocalFile = async (id: string) =>
     pendingFiles.get(sessionId)?.find((file) => file.id === id)?.blob ?? db.loadFile(id)
@@ -1030,7 +1030,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       let preparing = true
       let receivedContent = false
       try {
-        const prepared = gpt
+        const prepared = proxy
           ? { history: request.history, question: request.question, prefix: request.prefix }
           : await prepareFiles(sessionId, request, controller.signal)
         preparing = false
@@ -1043,10 +1043,11 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         persist(sessionId)
         const settings = useSettings.getState()
         const system = settings.persona === 'fable' ? FABLE_SYSTEM_PROMPT : SYSTEM_PROMPT
-        const events = gpt
+        const events = proxy
           ? streamOpenAIMessage(
               settings.openaiApiKey ?? '',
               {
+                model,
                 messages: await toOpenAIRequestMessages(
                   prepared.history,
                   prepared.question,
@@ -1054,7 +1055,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                   prepared.prefix,
                   loadLocalFile
                 ),
-                reasoning_effort: 'low',
+                reasoning_effort: settings.effort === 'max' ? 'high' : settings.effort,
               },
               controller.signal
             )
