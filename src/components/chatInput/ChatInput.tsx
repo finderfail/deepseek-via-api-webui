@@ -16,6 +16,7 @@ import {
   isProxyModel,
   isExternalModel,
   isUniversalModel,
+  isZaiModel,
   effortOptionsFor,
   type Effort,
 } from '../../services/settings.js'
@@ -71,8 +72,11 @@ const MODEL_GROUPS: {
       { value: 'gpt-6-luna', label: 'modelGpt' },
       { value: 'gpt-oss-120b', label: 'modelGptOss' },
       { value: 'claude-haiku-5-5', label: 'modelClaude' },
-      { value: 'claude-sonnet-5-6', label: 'modelClaudeSonnet' },
     ],
+  },
+  {
+    provider: 'providerZai',
+    models: [{ value: 'glm-4.7-flash', label: 'modelGlm' }],
   },
 ]
 
@@ -132,6 +136,7 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
   const hasDeepSeekKey = useSettings((state) => Boolean(state.apiKey))
   const hasOpenAIKey = useSettings((state) => Boolean(state.openaiApiKey))
   const hasUniversalKey = useSettings((state) => Boolean(state.universalApiKey))
+  const hasZaiKey = useSettings((state) => Boolean(state.zaiApiKey))
   const locked = isEffortLocked(model)
   const [open, setOpen] = useState(false)
   const { anchorRef, floatingRef, position } = useAnchoredPosition<
@@ -140,8 +145,8 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
   >(open, { side: 'top', align: 'start', offset: 6 })
   useDismiss(open, [anchorRef, floatingRef], () => setOpen(false))
   const modelLabel = t(
-    MODEL_GROUPS.flatMap((group) => group.models).find((option) => option.value === model)
-      ?.label ?? 'modelFlash'
+    MODEL_GROUPS.flatMap((group) => group.models).find((option) => option.value === model)?.label ??
+      'modelFlash'
   )
   const effortLabel = t(EFFORT_LABELS[effort])
   return (
@@ -179,9 +184,11 @@ const ModelMenu = ({ disabled }: { disabled: boolean }) => {
                   {group.models.map((option) => {
                     const available = isProxyModel(option.value)
                       ? hasOpenAIKey
-                      : isUniversalModel(option.value)
-                        ? hasUniversalKey
-                        : hasDeepSeekKey
+                      : isZaiModel(option.value)
+                        ? hasZaiKey
+                        : isUniversalModel(option.value)
+                          ? hasUniversalKey
+                          : hasDeepSeekKey
                     return (
                       <div
                         key={option.value}

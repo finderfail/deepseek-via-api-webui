@@ -3,6 +3,7 @@ import { createId } from '../../utils/id.js'
 import { ApiError, streamMessage } from '../api/client.js'
 import { generateOpenAITitle, streamOpenAIMessage } from '../api/openai.js'
 import { generateUniversalTitle, streamUniversalMessage } from '../api/universal.js'
+import { generateZaiTitle, streamZaiMessage } from '../api/zai.js'
 import type { ChatModel, CreateMessageRequest, MessageStreamEvent } from '../api/types.js'
 import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
 import {
@@ -12,7 +13,7 @@ import {
   uploadAttachment,
   useUploads,
 } from '../attachments.js'
-import { isExternalModel, isProxyModel, useSettings } from '../settings.js'
+import { isExternalModel, isProxyModel, isZaiModel, useSettings } from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import * as db from './db.js'
 import {
@@ -1026,7 +1027,9 @@ const generateModelTitle = async (sessionId: string, model: ChatModel, question:
   try {
     title = isProxyModel(model)
       ? await generateOpenAITitle(useSettings.getState().openaiApiKey ?? '', model, source)
-      : await generateUniversalTitle(source, useSettings.getState().universalApiKey ?? '')
+      : isZaiModel(model)
+        ? await generateZaiTitle(source, useSettings.getState().zaiApiKey ?? '')
+        : await generateUniversalTitle(source, useSettings.getState().universalApiKey ?? '')
   } catch {
     // 生成标题失败不影响对话，使用首条消息文本
   }
@@ -1051,6 +1054,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   /** pro 与非 DeepSeek 模型不支持服务端工具与 latest_reminder；非 DeepSeek 模型的标题在首轮结束后另发请求生成 */
   const model = initial.model ?? useSettings.getState().model
   const proxy = isProxyModel(model)
+  const zai = isZaiModel(model)
   const external = isExternalModel(model)
   const supportsServerTools = model !== 'deepseek-v4-pro' && !external
   const supportsLatestReminder = supportsServerTools
@@ -1104,6 +1108,19 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               reasoning_effort:
                 settings.effort === 'max' || settings.effort === 'xhigh' ? 'high' : settings.effort,
             },
+            controller.signal
+          )
+        } else if (zai) {
+          events = streamZaiMessage(
+            await toOpenAIRequestMessages(
+              prepared.history,
+              prepared.question,
+              system,
+              prepared.prefix,
+              loadLocalFile
+            ),
+            settings.zaiApiKey ?? '',
+            settings.effort,
             controller.signal
           )
         } else if (external) {

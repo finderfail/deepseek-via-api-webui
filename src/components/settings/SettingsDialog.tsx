@@ -18,6 +18,7 @@ import {
 import { verifyApiKey } from '../../services/api/client.js'
 import { verifyOpenAIKey } from '../../services/api/openai.js'
 import { verifyUniversalKey } from '../../services/api/universal.js'
+import { verifyZaiKey } from '../../services/api/zai.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { useChatStore } from '../../services/chat/store.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
@@ -30,6 +31,7 @@ import {
   setPersona,
   setThemePreference,
   setUniversalApiKey,
+  setZaiApiKey,
   useSettings,
   type ThemePreference,
 } from '../../services/settings.js'
@@ -76,6 +78,8 @@ const SettingsContent = () => {
     verifyUniversalKey,
     setUniversalApiKey
   )
+  const zaiApiKey = useSettings((state) => state.zaiApiKey)
+  const zaiApiKeyEditor = useApiKeyEditor(zaiApiKey, verifyZaiKey, setZaiApiKey)
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
   const replacingHistory = useChatStore((state) => state.importingHistory)
@@ -133,6 +137,11 @@ const SettingsContent = () => {
                 label={t('universalApiKeyLabel')}
                 placeholder={t('universalApiKeyPlaceholder')}
               />
+              <ApiKeyField
+                editor={zaiApiKeyEditor}
+                label={t('zaiApiKeyLabel')}
+                placeholder={t('zaiApiKeyPlaceholder')}
+              />
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
               <ExportHistory disabled={historyBusy} />
               <SettingCell
@@ -155,6 +164,7 @@ const SettingsContent = () => {
                   <ApiKeyConfirm editor={apiKeyEditor} />
                   <ApiKeyConfirm editor={openaiApiKeyEditor} />
                   <ApiKeyConfirm editor={universalApiKeyEditor} />
+                  <ApiKeyConfirm editor={zaiApiKeyEditor} />
                 </>
               ) : null}
             </>
@@ -220,6 +230,7 @@ const useHistoryDelete = () => {
       setApiKey(null)
       setOpenaiApiKey(null)
       setUniversalApiKey(null)
+      setZaiApiKey(null)
       setOpened(false)
       showToast({ key: 'historyDeleted' })
     } catch {

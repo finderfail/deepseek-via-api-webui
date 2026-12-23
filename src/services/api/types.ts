@@ -4,16 +4,20 @@
  * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
  */
 
-export type ProxyModel =
-  | 'gpt-6-luna'
-  | 'gpt-oss-120b'
-  | 'claude-haiku-5-5'
-  | 'claude-sonnet-5-6'
+export type ProxyModel = 'gpt-6-luna' | 'gpt-oss-120b' | 'claude-haiku-5-5'
 
 /** Universal Kriloud 的免密钥模型 */
 export type UniversalModel = 'gemma-3-4b-it'
 
-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro' | ProxyModel | UniversalModel
+/** Z.AI 的 GLM 模型 */
+export type ZaiModel = 'glm-4.7-flash'
+
+export type ChatModel =
+  | 'deepseek-flash'
+  | 'deepseek-v4-pro'
+  | ProxyModel
+  | UniversalModel
+  | ZaiModel
 
 // ---------- 响应：内容块 ----------
 

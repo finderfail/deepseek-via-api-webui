@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ChatModel, ProxyModel, UniversalModel } from './api/types.js'
+import type { ChatModel, ProxyModel, UniversalModel, ZaiModel } from './api/types.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
 export type Locale = 'zh-CN' | 'en-US'
@@ -17,6 +17,7 @@ type Settings = {
   apiKey: string | null
   openaiApiKey: string | null
   universalApiKey: string | null
+  zaiApiKey: string | null
   locale: Locale
   themePreference: ThemePreference
   location: UserLocation | null
@@ -32,6 +33,7 @@ const KEYS = {
   apiKey: 'chat-demo:api-key',
   openaiApiKey: 'chat-demo:openai-api-key',
   universalApiKey: 'chat-demo:universal-api-key',
+  zaiApiKey: 'chat-demo:zai-api-key',
   locale: 'chat-demo:locale',
   location: 'chat-demo:location',
   themePreference: 'chat-demo:theme-preference',
@@ -103,8 +105,8 @@ const isChatModel = (value: string | null): value is ChatModel =>
   value === 'gpt-6-luna' ||
   value === 'gpt-oss-120b' ||
   value === 'claude-haiku-5-5' ||
-  value === 'claude-sonnet-5-6' ||
-  value === 'gemma-3-4b-it'
+  value === 'gemma-3-4b-it' ||
+  value === 'glm-4.7-flash'
 
 const isEffort = (value: string | null): value is Effort =>
   value === 'none' ||
@@ -133,14 +135,16 @@ const initialModel = (): ChatModel => {
 
 /** ProxyAPI 模型（OpenAI 与 Claude）用 ProxyAPI 的 Key */
 export const isProxyModel = (model: ChatModel): model is ProxyModel =>
-  model === 'gpt-6-luna' ||
-  model === 'gpt-oss-120b' ||
-  model === 'claude-haiku-5-5' ||
-  model === 'claude-sonnet-5-6'
+  model === 'gpt-6-luna' || model === 'gpt-oss-120b' || model === 'claude-haiku-5-5'
+
+/** Z.AI 模型用单独的 API Key */
+export const isZaiModel = (model: ChatModel): model is ZaiModel => model === 'glm-4.7-flash'
 
 /** 非 DeepSeek 模型：走 OpenAI 兼容接口，附件不上传到 DeepSeek、不支持服务端工具与 latest_reminder */
-export const isExternalModel = (model: ChatModel): model is ProxyModel | UniversalModel =>
-  isProxyModel(model) || model === 'gemma-3-4b-it'
+export const isExternalModel = (
+  model: ChatModel
+): model is ProxyModel | UniversalModel | ZaiModel =>
+  isProxyModel(model) || isZaiModel(model) || model === 'gemma-3-4b-it'
 
 /** Universal Kriloud 模型：用单独的 API Key */
 export const isUniversalModel = (model: ChatModel): model is UniversalModel =>
@@ -152,8 +156,8 @@ const EFFORT_OPTIONS: Record<ChatModel, Effort[]> = {
   'gpt-6-luna': ['none', 'low', 'medium'],
   'gpt-oss-120b': ['low', 'medium'],
   'claude-haiku-5-5': ['low'],
-  'claude-sonnet-5-6': ['none', 'low'],
   'gemma-3-4b-it': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+  'glm-4.7-flash': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
 }
 
 export const effortOptionsFor = (model: ChatModel): Effort[] => EFFORT_OPTIONS[model]
@@ -180,6 +184,7 @@ export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
   openaiApiKey: read(KEYS.openaiApiKey),
   universalApiKey: read(KEYS.universalApiKey),
+  zaiApiKey: read(KEYS.zaiApiKey),
   locale: initialLocale(),
   location: initialLocation(),
   themePreference: initialThemePreference(),
@@ -220,6 +225,11 @@ export const setOpenaiApiKey = (openaiApiKey: string | null) => {
 export const setUniversalApiKey = (universalApiKey: string | null) => {
   write(KEYS.universalApiKey, universalApiKey)
   useSettings.setState({ universalApiKey })
+}
+
+export const setZaiApiKey = (zaiApiKey: string | null) => {
+  write(KEYS.zaiApiKey, zaiApiKey)
+  useSettings.setState({ zaiApiKey })
 }
 
 /** 切模型时若当前推理强度不适用则降到低 */
