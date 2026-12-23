@@ -103,6 +103,7 @@ const isChatModel = (value: string | null): value is ChatModel =>
   value === 'gpt-6-luna' ||
   value === 'gpt-oss-120b' ||
   value === 'claude-haiku-5-5' ||
+  value === 'claude-sonnet-5-6' ||
   value === 'gemma-3-4b-it'
 
 const isEffort = (value: string | null): value is Effort =>
@@ -132,7 +133,10 @@ const initialModel = (): ChatModel => {
 
 /** ProxyAPI 模型（OpenAI 与 Claude）用 ProxyAPI 的 Key */
 export const isProxyModel = (model: ChatModel): model is ProxyModel =>
-  model === 'gpt-6-luna' || model === 'gpt-oss-120b' || model === 'claude-haiku-5-5'
+  model === 'gpt-6-luna' ||
+  model === 'gpt-oss-120b' ||
+  model === 'claude-haiku-5-5' ||
+  model === 'claude-sonnet-5-6'
 
 /** 非 DeepSeek 模型：走 OpenAI 兼容接口，附件不上传到 DeepSeek、不支持服务端工具与 latest_reminder */
 export const isExternalModel = (model: ChatModel): model is ProxyModel | UniversalModel =>
@@ -148,6 +152,7 @@ const EFFORT_OPTIONS: Record<ChatModel, Effort[]> = {
   'gpt-6-luna': ['none', 'low', 'medium'],
   'gpt-oss-120b': ['low', 'medium'],
   'claude-haiku-5-5': ['low'],
+  'claude-sonnet-5-6': ['none', 'low'],
   'gemma-3-4b-it': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
 }
 

@@ -161,6 +161,7 @@ export const zh = {
   modelGpt: 'GPT-6 Luna',
   modelGptOss: 'GPT-OSS 120B',
   modelClaude: 'Claude Haiku 5.5',
+  modelClaudeSonnet: 'Claude Sonnet 5.6',
   modelGemma: 'Granite 4.2',
   deactivatedSearchTooltip: '按需搜索网页',
   search: '智能搜索',

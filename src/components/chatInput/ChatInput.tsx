@@ -71,6 +71,7 @@ const MODEL_GROUPS: {
       { value: 'gpt-6-luna', label: 'modelGpt' },
       { value: 'gpt-oss-120b', label: 'modelGptOss' },
       { value: 'claude-haiku-5-5', label: 'modelClaude' },
+      { value: 'claude-sonnet-5-6', label: 'modelClaudeSonnet' },
     ],
   },
 ]

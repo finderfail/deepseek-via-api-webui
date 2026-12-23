@@ -17,6 +17,7 @@ const MODEL_IDS: Record<ProxyModel, string> = {
   'gpt-6-luna': 'openai/gpt-6-luna',
   'gpt-oss-120b': 'openai/gpt-oss-120b',
   'claude-haiku-5-5': 'anthropic/claude-haiku-5-5',
+  'claude-sonnet-5-6': 'anthropic/claude-sonnet-5-6',
 }
 
 export type OpenAIContentPart =
